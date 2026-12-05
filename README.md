@@ -180,7 +180,7 @@ Exemplar is built using AI coding tools. The maintainer decides what gets built 
 **What a change goes through**
 
 - Every pull request runs lint, the test suite, type checking and a build, and is merged only after they pass ([test.yml](.github/workflows/test.yml)). The parts that act on your server have tests of their own: moderation actions, permission and role-hierarchy checks, the dashboard's sign-in, sessions and access control, and the rate limiter.
-- CodeQL, `npm audit` and Trivy scans of the repository and of the image run on pull requests and again every week ([codeql.yml](.github/workflows/codeql.yml), [security.yml](.github/workflows/security.yml)).
+- CodeQL, `npm audit`, Trivy scans of the repository and of the image, and zizmor's audit of the workflows run on pull requests and again every week ([codeql.yml](.github/workflows/codeql.yml), [security.yml](.github/workflows/security.yml)).
 - Pull requests other than automated dependency updates also get an automated review by an AI reviewer that looks for security, correctness and supply-chain problems. It is an extra check, not one of the gates.
 - Commits are signed, and the [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/whiteravens20/exemplar) results are public.
 
