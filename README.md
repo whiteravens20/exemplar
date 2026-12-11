@@ -1,85 +1,43 @@
+<div align="center">
+    <img src="docs/img/logo.jpg" alt="Exemplar logo" width="200">
+<br /><br />
+
 # Exemplar
 
-A self-hosted Discord bot that pairs an n8n-powered AI assistant in DMs with slash-command and AI-driven moderation for a single server.
+Self-hosted Discord bot for one server: an AI assistant in DMs that runs on your own n8n, and moderation by slash command or by AI.
 
-[![Tests](https://github.com/whiteravens20/exemplar/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/whiteravens20/exemplar/actions/workflows/test.yml)
-[![CodeQL](https://github.com/whiteravens20/exemplar/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/whiteravens20/exemplar/actions/workflows/codeql.yml)
+<br />
+
+[![Latest release](https://img.shields.io/github/v/release/whiteravens20/exemplar)](https://github.com/whiteravens20/exemplar/releases/latest)
+[![Tests](https://github.com/whiteravens20/exemplar/actions/workflows/test.yml/badge.svg?branch=dev)](https://github.com/whiteravens20/exemplar/actions/workflows/test.yml)
 [![Release](https://github.com/whiteravens20/exemplar/actions/workflows/release.yml/badge.svg)](https://github.com/whiteravens20/exemplar/actions/workflows/release.yml)
+[![CodeQL](https://github.com/whiteravens20/exemplar/actions/workflows/codeql.yml/badge.svg)](https://github.com/whiteravens20/exemplar/actions/workflows/codeql.yml)
+[![Security scan](https://github.com/whiteravens20/exemplar/actions/workflows/security.yml/badge.svg)](https://github.com/whiteravens20/exemplar/actions/workflows/security.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/whiteravens20/exemplar/badge)](https://scorecard.dev/viewer/?uri=github.com/whiteravens20/exemplar)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-green.svg)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Features
+<br />
 
-### AI assistant (DMs)
-- Plain DMs go to an n8n workflow in `chat` mode; `/code <message>` goes in `code` mode, routed to a coding model.
-- Access is limited to members holding one of `ALLOWED_ROLES_FOR_AI`; everyone else gets a "no permission" reply (`RESTRICTED_RESPONSE` overrides it).
-- Mentioning the bot in a channel points the user to DMs (`HARDCODED_MENTION_RESPONSE` overrides the reply).
-- The bundled workflow gives the chat model **web search** (SearXNG) and **Wikipedia** tools, and per-user memory in Postgres.
-- Conversation memory: the last 20 messages per user, kept for 24 hours; `/flushmemory` clears it on both the bot and the n8n side.
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=flat&logo=nodedotjs&logoColor=white)
+![discord.js](https://img.shields.io/badge/discord.js-5865F2?style=flat&logo=discorddotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![n8n](https://img.shields.io/badge/n8n-EA4B71?style=flat&logo=n8n&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat&logo=vitest&logoColor=white)
 
-### Moderation
-- Slash commands `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/warn`, run from a DM and acting on `DISCORD_SERVER_ID`.
-- Each command checks the invoker's server permissions and role hierarchy; the target is DMed the reason and duration before the action.
-- Optional **AI moderation**: eligible channel messages go to a second n8n workflow that returns `allow`, `warn`, `timeout` or `delete`, executed through the same action layer as the slash commands. Every eligible message is analysed: they go to the workflow a few at a time, and one the workflow did not answer is tried again. Roll it out in `shadow` mode first. See [docs/AI_MODERATION.md](docs/AI_MODERATION.md).
-- Escalation across all warnings, human or AI: 3 active warnings auto-mute, 100 lifetime warnings auto-ban (both configurable).
+</div>
 
-### Reaction roles
-- Members self-assign roles by reacting to a message; removing the reaction revokes the role.
-- Admins bind any message + emoji + role combination with `/reactionrole`; role hierarchy is checked when binding and before every change.
-- A binding can instead DM the member the reply of `/rules` or `/help`.
-- Bindings survive restarts. Bindings of deleted messages and roles are cleaned up. See [docs/REACTION_ROLES.md](docs/REACTION_ROLES.md).
+**Why this exists:** Exemplar was built for one Discord server that wanted an AI assistant without sending its members' messages to someone else's bot. The bot runs on your machine, the assistant is a workflow in your own n8n, and the bundled workflows answer with local models through Ollama. The moderation, reaction roles and staff log the server needs come with the same bot.
 
-### Staff log
-- The mod-log channel (`MOD_LOG_CHANNEL_ID`) and the dashboard get every moderation action, and also each role granted or removed through a reaction, each reaction-role change, `/flushdb` and each member who left the server, with the moderator when someone kicked or banned them.
+---
 
-### Languages
-- Everything the bot writes to Discord (commands, replies, embeds, DMs, mod-log) is translated. English and Polish ship with the bot; `BOT_LANGUAGE` picks the server's language.
-- Another language takes one translation file in `src/locales/` and its code in `LANGUAGES`, with English filling any gaps. See [docs/I18N.md](docs/I18N.md).
+## Try It Now
 
-### Storage and operations
-- PostgreSQL for conversation history, rate limits, warnings (30-day expiry), usage analytics (90 days) and the moderation log.
-- The Docker image runs pending migrations on start; the bot falls back to in-memory state if the database is unavailable and picks it up again, without a restart, once it is back.
-- `/health` endpoint on `HEALTH_CHECK_PORT` for orchestration.
-- Optional read-only **logging dashboard** behind Discord OAuth2. See [docs/DASHBOARD.md](docs/DASHBOARD.md).
-- n8n errors are classified (offline, timeout, 404, auth) and retried with exponential backoff.
+There is no public instance: you create your own Discord application, run one bot for one server and bring your own n8n. You need Docker with Compose, and an n8n instance with a chat model. The bundled workflows use [Ollama](https://ollama.com/), and the assistant's web search uses a SearXNG instance if you have one.
 
-## Commands
+**1. Create the Discord application.** In the [Developer Portal](https://discord.com/developers/applications), create an application. On its **Bot** page, copy the token and turn on **Server Members Intent** and **Message Content Intent**. Invite the bot to your server with the `bot` and `applications.commands` scopes and the permissions [docs/SETUP.md](docs/SETUP.md#invite-the-bot) lists.
 
-All commands are slash commands and run in **DMs with the bot**. Used in a server channel they return the mention response instead.
-
-| Command | Who | What it does |
-|---|---|---|
-| `/help` | AI roles, admins | List the commands you can use |
-| `/rules` | everyone | Show the server rules |
-| `/code <message>` | AI roles | Ask the coding model |
-| `/flushmemory` | AI roles | Clear your conversation history (bot and n8n memory) |
-| `/warnings` | AI roles, admins | Your active warnings |
-| `/kick <user> [reason]` | Kick Members | Kick a member |
-| `/ban <user> [reason]` | Ban Members | Ban a member |
-| `/unban <user_id>` | Ban Members | Remove a ban |
-| `/mute <user> <duration> [reason]` | Timeout Members | Timeout a member, e.g. `10m`, `1h`, `1d` |
-| `/unmute <user>` | Timeout Members | Remove a timeout |
-| `/warn <user> <reason>` | Timeout Members | Issue a warning |
-| `/warnings [user]` | admins | All warnings, or one user's |
-| `/stats [days]` | admins | Usage statistics (default 7 days) |
-| `/flushdb confirm:true` | admins | Clear conversation data (bot and n8n), keeping users and warnings |
-| `/reactionrole add\|remove\|list` | Manage Roles | Bind a message + emoji to a role or a command, remove or list bindings |
-
-## Install
-
-### Deployment model
-
-Exemplar is **self-hosted and single-server**. There is no public instance: you create your own Discord application, run one bot for one server, and bring your own n8n. The app is guild-installed (OAuth2 scopes `bot` and `applications.commands`), and `DISCORD_SERVER_ID` is the server every moderation command acts on.
-
-### Requirements
-
-- Node.js 24+ and npm 11+, or Docker with Compose
-- PostgreSQL 14+ (included in `docker-compose.yml`)
-- An n8n instance with a chat model (the bundled workflows use Ollama)
-- Optional: a SearXNG instance for the assistant's web search
-
-### 1. Clone and configure
+**2. Configure it.**
 
 ```bash
 git clone https://github.com/whiteravens20/exemplar.git
@@ -89,28 +47,26 @@ cp .env.example .env
 
 Fill in `.env`. The minimum is:
 
-| Variable | Description |
-|---|---|
-| `DISCORD_TOKEN` | Bot token |
-| `DISCORD_CLIENT_ID` | Application ID |
-| `DISCORD_SERVER_ID` | The one server the bot serves |
-| `N8N_WORKFLOW_URL` | Production URL of the assistant workflow's webhook |
-| `N8N_API_KEY` | Random shared secret (`openssl rand -hex 32`) sent as `X-API-Key`; must match the webhooks' Header Auth credential. Not an n8n API key |
-| `ALLOWED_ROLES_FOR_AI` | Comma-separated role IDs allowed to use the assistant |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection |
+| Variable               | Description                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_TOKEN`        | Bot token                                                                                                                                         |
+| `DISCORD_CLIENT_ID`    | Application ID                                                                                                                                    |
+| `DISCORD_SERVER_ID`    | The one server the bot serves                                                                                                                     |
+| `N8N_WORKFLOW_URL`     | Production URL of the assistant workflow's webhook                                                                                                |
+| `N8N_API_KEY`          | Random shared secret (`openssl rand -hex 32`) sent as `X-API-Key`; must match the webhooks' Header Auth credential. Not an n8n API key            |
+| `ALLOWED_ROLES_FOR_AI` | Comma-separated role IDs allowed to use the assistant; empty lets everyone use it                                                                 |
+| `DB_PASSWORD`          | PostgreSQL password. `DB_HOST`, `DB_PORT`, `DB_NAME` and `DB_USER` default to `localhost`, `5432`, `discord_bot` and `bot_user`; Compose sets the host itself |
 
-Every other option (language, AI moderation, dashboard, response texts, mod-log channel, limits) is documented inline in [`.env.example`](.env.example). Full walkthrough: [docs/SETUP.md](docs/SETUP.md).
+Every other option (language, AI moderation, dashboard, response texts, mod-log channel, limits) is documented inline in [`.env.example`](.env.example).
 
-### 2. Set up n8n
+**3. Import the n8n workflows.** Two ready-made workflows ship in `docs/`. In n8n, use **Workflows → Import from File** for each:
 
-Two ready-made workflows ship in `docs/`. In n8n, use **Workflows → Import from File** for each:
+| File                                                                     | Bot variable                  | Purpose                                                                      |
+| ------------------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------- |
+| [`docs/assistant-workflow.n8n.json`](docs/assistant-workflow.n8n.json)   | `N8N_WORKFLOW_URL`            | DM assistant: routes `chat` / `code`, web search, Wikipedia, Postgres memory |
+| [`docs/moderation-workflow.n8n.json`](docs/moderation-workflow.n8n.json) | `N8N_MODERATION_WORKFLOW_URL` | AI moderation verdicts (optional)                                            |
 
-| File | Bot variable | Purpose |
-|---|---|---|
-| [`docs/assistant-workflow.n8n.json`](docs/assistant-workflow.n8n.json) | `N8N_WORKFLOW_URL` | DM assistant: routes `chat` / `code`, web search, Wikipedia, Postgres memory |
-| [`docs/moderation-workflow.n8n.json`](docs/moderation-workflow.n8n.json) | `N8N_MODERATION_WORKFLOW_URL` | AI moderation verdicts (optional) |
-
-After importing, fill in what every fork has to supply itself; each node's note says what it expects:
+After importing, fill in what every installation has to supply itself; each node's note says what it expects:
 
 1. **Header Auth** credential on each webhook: header `X-API-Key`, value = your `N8N_API_KEY`.
 2. **Ollama** credential on the model nodes, or swap them for another provider's chat-model node.
@@ -118,13 +74,7 @@ After importing, fill in what every fork has to supply itself; each node's note 
 4. The **SearXNG URL** in *web_search*. The instance must allow `format=json` and must not rate-limit n8n: list n8n's IP in `pass_ip` in `limiter.toml`, or run the instance with the limiter off. Without SearXNG, delete the node and the assistant keeps Wikipedia.
 5. **Activate** the workflow and copy the webhook's production URL into `.env`.
 
-Payloads, responses and testing: [docs/N8N_INTEGRATION.md](docs/N8N_INTEGRATION.md).
-
-## Run
-
-Slash commands are registered with Discord automatically on startup.
-
-### Docker Compose (recommended)
+**4. Start it.**
 
 ```bash
 docker compose up -d
@@ -132,46 +82,105 @@ docker compose logs -f discord-bot
 curl http://localhost:3000/health
 ```
 
-Compose starts PostgreSQL, waits for it to be healthy, runs pending migrations and starts the bot. Release images are published to `ghcr.io/whiteravens20/exemplar` (tags `X.Y.Z`, `X.Y`, `X`, `main` and its alias `latest`), each tag only once the scan of the image has passed. See [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md).
+Compose builds the image, starts PostgreSQL, waits for it to be healthy, runs pending migrations and starts the bot, which registers its slash commands with Discord. Send the bot a DM to talk to the assistant, and `/help` there for the commands you may use. Release images are also published to `ghcr.io/whiteravens20/exemplar` (tags `X.Y.Z`, `X.Y`, `X`, `main` and its alias `latest`), each tag only once the scan of the image has passed; see [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md).
 
-### Node.js
+## What It Does
 
-```bash
-npm ci
-npm run build
-npm run migrate:up
-npm start
-```
+- **An AI assistant in DMs** — a plain DM goes to your n8n workflow in `chat` mode, `/code <message>` in `code` mode, routed to a coding model. The bundled workflow gives the chat model web search (SearXNG), Wikipedia and per-user memory in PostgreSQL
+- **Access by role** — with `ALLOWED_ROLES_FOR_AI` set, only members holding one of those roles may use it and everyone else gets a "no permission" reply; a mention in a channel points people to DMs
+- **Conversation memory** — the last 20 exchanges of each member, kept for 24 hours and sent to n8n with every message; `/flushmemory` clears them, and the bundled workflow's memory too when n8n keeps it in the bot's database
+- **Moderation from DMs** — `/kick`, `/ban`, `/unban`, `/mute`, `/unmute` and `/warn` act on your server after checking the moderator's permissions and the role hierarchy, and a member who is warned, muted, kicked or banned gets a DM with the reason
+- **AI moderation, if you want it** — messages in the channels you enrol go to a second workflow that answers `allow`, `warn`, `timeout` or `delete`, carried out like a moderator's command. Every eligible message is checked, and shadow mode reports what it would do before you let it act ([docs/AI_MODERATION.md](docs/AI_MODERATION.md))
+- **Escalation** — 3 active warnings mute a member and 100 in total ban them, whether a moderator or the AI gave them (both configurable)
+- **Reaction roles** — members take a role by reacting to a message and drop it by removing the reaction; a binding can DM the reply of `/rules` or `/help` instead ([docs/REACTION_ROLES.md](docs/REACTION_ROLES.md))
+- **A staff log** — the mod-log channel and the dashboard get every moderation action, each role granted or removed through a reaction, each reaction-role change, `/flushdb` and each member who left the server, with the moderator when someone kicked or banned them
+- **English and Polish** — everything the bot writes to Discord is translated, `BOT_LANGUAGE` picks the server's language, and another language takes one file ([docs/I18N.md](docs/I18N.md))
+- **Keeps running without its database** — when PostgreSQL is unavailable, the bot falls back to in-memory state and picks the database up again, without a restart, once it is back
+- **An optional dashboard** — a read-only page behind Discord sign-in with the staff log, the AI's decisions and their reasoning, and each member's history ([docs/DASHBOARD.md](docs/DASHBOARD.md))
 
-For development, `npm run dev` rebuilds and restarts on changes. `npm test`, `npm run typecheck` and `npm run lint` run the checks CI runs.
+## Commands
 
-Logs go to the console and to `logs/combined.log` and `logs/error.log`. Under Docker Compose the files are in the `bot_logs` volume: `docker compose exec discord-bot tail -f logs/combined.log`.
+All commands are slash commands and run in **DMs with the bot**. Used in a server channel they return the mention response instead.
+
+| Command                            | Who              | What it does                                                           |
+| ---------------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `/help`                            | AI roles, admins | List the commands you can use                                          |
+| `/rules`                           | everyone         | Show the server rules                                                  |
+| `/code <message>`                  | AI roles         | Ask the coding model                                                   |
+| `/flushmemory`                     | AI roles         | Clear your conversation history (bot and n8n memory)                   |
+| `/warnings`                        | AI roles, admins | Your active warnings                                                   |
+| `/kick <user> [reason]`            | Kick Members     | Kick a member                                                          |
+| `/ban <user> [reason]`             | Ban Members      | Ban a member                                                           |
+| `/unban <user_id>`                 | Ban Members      | Remove a ban                                                           |
+| `/mute <user> <duration> [reason]` | Timeout Members  | Timeout a member, e.g. `10m`, `1h`, `1d`                               |
+| `/unmute <user>`                   | Timeout Members  | Remove a timeout                                                       |
+| `/warn <user> <reason>`            | Timeout Members  | Issue a warning                                                        |
+| `/warnings [user]`                 | admins           | All warnings, or one user's                                            |
+| `/stats [days]`                    | admins           | Usage statistics (default 7 days)                                      |
+| `/flushdb confirm:true`            | admins           | Clear conversation data (bot and n8n), keeping users and warnings      |
+| `/reactionrole add\|remove\|list`  | Manage Roles     | Bind a message + emoji to a role or a command, remove or list bindings |
+
+## How It Works
+
+Exemplar is one Node.js process that signs in to Discord as your bot and serves the one server in `DISCORD_SERVER_ID`. Its slash commands are registered with Discord at every start and run only in DMs with the bot.
+
+A DM to the bot is checked before anything leaves it: with `ALLOWED_ROLES_FOR_AI` set, the member has to hold one of those roles on your server, and every member has to stay within five messages a minute and 4,000 characters. The bot then posts the message to your n8n webhook with the shared `X-API-Key` and the member's last 20 exchanges with the bot from the past 24 hours, waits up to two minutes, and sends the answer back split into messages Discord accepts. Everything else is the workflow's choice: which model answers, which tools it may use and what it remembers. When n8n cannot be reached, takes too long, has no such workflow or refuses the key, the member is told which.
+
+A moderator's command and an AI moderation verdict end in the same place. The command first checks that the moderator holds the Discord permission it needs and outranks the member. Then one shared layer carries out the action and writes the entry to the mod-log channel and to the log the dashboard reads; a member who is warned, muted, kicked or banned, or whose message is deleted, gets a DM with the reason. AI moderation sends the messages of the channels you enrol to a second workflow, a few at a time, and sends one that got no answer again. In shadow mode it only reports what it would have done.
+
+PostgreSQL holds the conversation history for 24 hours, the warnings (each active for 30 days, and kept for the lifetime count), the usage statistics and the staff log for 90 days, and the reaction-role bindings. If the database goes away, the bot carries on with what it keeps in memory and reconnects by itself. `/health`, `/alive` and `/ready` on `HEALTH_CHECK_PORT` tell an orchestrator how it is doing, and the optional dashboard runs on a port of its own.
+
+[docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) goes through the code.
 
 ## Documentation
 
-| Document | Contents |
-|---|---|
-| [SETUP.md](docs/SETUP.md) | Discord application, n8n and environment setup |
-| [QUICKSTART.md](docs/QUICKSTART.md) | Shortest path to a running bot |
-| [N8N_INTEGRATION.md](docs/N8N_INTEGRATION.md) | Webhook payloads, responses, the assistant workflow |
-| [AI_MODERATION.md](docs/AI_MODERATION.md) | AI moderation setup and tuning |
-| [DATABASE.md](docs/DATABASE.md) | Schema, retention, migrations |
-| [DASHBOARD.md](docs/DASHBOARD.md) | Logging dashboard |
-| [REACTION_ROLES.md](docs/REACTION_ROLES.md) | Reaction roles |
-| [I18N.md](docs/I18N.md) | Bot language, adding and editing translations |
-| [DOCKER_SETUP.md](docs/DOCKER_SETUP.md) | Docker deployment |
-| [DEPLOYMENT_CHECKLIST.md](docs/DEPLOYMENT_CHECKLIST.md) | Production checklist |
-| [PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) | Code layout |
-| [CICD.md](.github/CICD.md) | CI workflows and branch protection |
-| [FAQ.md](docs/FAQ.md) | Frequently asked questions |
+| Document                                                  | What it covers                                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md)                  | The shortest path to a running bot, with Docker or without                          |
+| [docs/SETUP.md](docs/SETUP.md)                            | The Discord application and its permissions, n8n and the environment, step by step |
+| [docs/N8N_INTEGRATION.md](docs/N8N_INTEGRATION.md)        | What the bot sends to n8n and expects back, and the bundled assistant workflow      |
+| [docs/AI_MODERATION.md](docs/AI_MODERATION.md)            | The moderation workflow, its settings, and rolling it out in shadow mode first      |
+| [docs/REACTION_ROLES.md](docs/REACTION_ROLES.md)          | Binding a message and an emoji to a role or a command                               |
+| [docs/DASHBOARD.md](docs/DASHBOARD.md)                    | The read-only logging dashboard and its Discord sign-in                             |
+| [docs/I18N.md](docs/I18N.md)                              | The bot's language, and adding or correcting a translation                          |
+| [docs/DATABASE.md](docs/DATABASE.md)                      | The schema, what is kept and for how long, and migrations                           |
+| [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md)              | Docker Compose and plain containers, volumes and networking                         |
+| [docs/DEPLOYMENT_CHECKLIST.md](docs/DEPLOYMENT_CHECKLIST.md) | What to check before and after the bot goes into production                      |
+| [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)    | How the code is laid out and how a message moves through it                         |
+| [docs/FAQ.md](docs/FAQ.md)                                | Common questions and problems                                                       |
+| [.github/CICD.md](.github/CICD.md)                        | The CI workflows, branch protection and releases                                    |
+
+## Development
+
+Node.js and npm in the versions `engines` in [`package.json`](package.json) asks for, and PostgreSQL 14 or newer:
+
+```bash
+git clone https://github.com/whiteravens20/exemplar.git
+cd exemplar
+npm ci
+cp .env.example .env    # then fill it in
+npm run build
+npm run migrate:up
+npm run dev
+```
+
+`npm run dev` rebuilds and restarts the bot whenever something under `src/` changes. `npm test`, `npm run typecheck` and `npm run lint` run the checks CI runs. To run it without Docker in production, `npm start` starts the built bot.
+
+Logs go to the console and to `logs/combined.log` and `logs/error.log`. Under Docker Compose the files are in the `bot_logs` volume: `docker compose exec discord-bot tail -f logs/combined.log`.
+
+[CONTRIBUTING.md](CONTRIBUTING.md#development-setup) has the rest.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md), then open a pull request against `dev`.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, against `dev`.
+
+## Code of Conduct
+
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
 
 ## Security
 
-Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.
+Found a vulnerability? Do not open a public issue — use [private vulnerability reporting](https://github.com/whiteravens20/exemplar/security/advisories/new). [SECURITY.md](SECURITY.md) says what to include and how soon to expect an answer, and lists what the bot guarantees and what it does not protect against.
 
 ## How the code is written and checked
 
