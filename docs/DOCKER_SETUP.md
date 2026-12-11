@@ -233,6 +233,29 @@ chain:
 iptables -I DOCKER-USER -i eth0 -p tcp --dport 5432 ! -s <n8n-address> -j DROP
 ```
 
+### Reaching the health endpoints from another host
+
+`docker-compose.yml` publishes `HEALTH_CHECK_PORT` on `127.0.0.1` only. The
+container's health check runs inside it, and `curl http://localhost:3000/health`
+on the host needs no more. For a monitor on another host, add an address in
+`docker-compose.override.yml`; Compose keeps the loopback port and adds this
+one:
+
+```yaml
+services:
+  discord-bot:
+    ports:
+      - "192.0.2.10:3000:3000"  # an address of this host that the monitor can reach
+```
+
+`/health` answers whoever reaches it, with the database's error message when
+there is one, so limit the port to the monitor's address. The `DOCKER-USER`
+rule sees the container's port, 3000, whatever the host port is:
+
+```bash
+iptables -I DOCKER-USER -i eth0 -p tcp --dport 3000 ! -s <monitor-address> -j DROP
+```
+
 ## Common Commands
 
 ```bash

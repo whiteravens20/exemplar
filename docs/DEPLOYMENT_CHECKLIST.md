@@ -121,7 +121,7 @@ tail -20 logs/combined.log
 
 ## Keeping it running
 
-- [ ] The health port is reachable only from where it is needed: Docker Compose publishes it on every interface of the host
+- [ ] The health port is reachable only from where it is needed: Docker Compose publishes it on the host's `127.0.0.1` ([another host](DOCKER_SETUP.md#reaching-the-health-endpoints-from-another-host)), while the bot started without Docker listens on every interface
 - [ ] The database is backed up: it holds the warnings, the reaction-role bindings and the staff log
 - [ ] `logs/error.log`, or `docker compose logs discord-bot`, read after every change and now and then
 - [ ] New releases applied, after reading their notes
