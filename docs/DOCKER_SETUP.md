@@ -1,6 +1,6 @@
 # Docker Setup Guide
 
-This guide explains how to run the Discord AI Assistant Bot in Docker.
+This guide explains how to run Exemplar in Docker.
 
 ## Prerequisites
 
@@ -58,9 +58,9 @@ docker compose down
 ```
 
 **What happens on startup:**
-- 🔍 **Database detection**: Automatically waits for PostgreSQL
-- 📊 **Migration handling**: Runs pending migrations or skips if already applied
-- 🚀 **Bot startup**: Connects to database and starts serving
+- **Database detection**: Automatically waits for PostgreSQL
+- **Migration handling**: Runs pending migrations or skips if already applied
+- **Bot startup**: Connects to database and starts serving
 
 **Fresh installation vs updates:**
 - **First run**: Creates all database tables and functions automatically
