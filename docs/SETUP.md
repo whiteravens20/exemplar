@@ -1,60 +1,48 @@
-# 🚀 Setup Guide - Discord AI Assistant Bot
+# Setting up Exemplar
 
-## Configuration Steps
+Exemplar is self-hosted and serves a single server. You create your own Discord application and run one instance for one server; there is no public bot. The application is installed to your server, and every moderation command acts on the server in `DISCORD_SERVER_ID`.
 
-> **Deployment model:** This is a self-hosted, single-server bot. You create your
-> own Discord application and run one instance for one server — there is no public
-> bot. The app is guild-installed and `DISCORD_SERVER_ID` is required; all
-> moderation commands act on that configured server.
+This page goes through the Discord application, n8n and the environment. [QUICKSTART.md](QUICKSTART.md) has the same path as bare commands.
 
-### 1. Preparing Discord Application
+## Create the Discord application
 
-#### A. Creating Application
-1. Go to [Discord Developer Portal](https://discord.com/developers/applications)
-2. Click "New Application"
-3. Provide a name (e.g., "AI Assistant Bot")
-4. Accept Terms of Service and click "Create"
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), click **New Application**, give it a name, accept the terms and create it.
+2. On the **Bot** page, under **Token**, click **Reset Token** and copy the token. It is shown only once, and it goes into `DISCORD_TOKEN`.
+3. On the same page, under **Privileged Gateway Intents**, turn on **Server Members Intent** and **Message Content Intent**. Without them the bot cannot check roles or read messages.
+4. On **General Information**, copy the **Application ID**: it goes into `DISCORD_CLIENT_ID`.
 
-#### B. Creating Bot
-1. On the left side, go to "Bot"
-2. Under "TOKEN" click "Reset Token", then copy the token and save it somewhere safe (this is your `DISCORD_TOKEN`; it is shown only once)
-3. Under "Privileged Gateway Intents" enable **Server Members Intent** and **Message Content Intent**. Without them the bot cannot check roles or read messages.
+## Invite the bot
 
-#### C. Configuring Permissions
-1. Go to "OAuth2" > "URL Generator"
-2. Check the following **scopes**:
-   - `bot`
-   - `applications.commands`
+1. Open **OAuth2 → URL Generator** and tick the scopes `bot` and `applications.commands`.
+2. Tick the permissions the bot uses:
 
-3. Check the following **permissions**:
-   - Text Permissions:
-     - Send Messages
-     - Read Message History
-     - Read Messages/View Channels
-     - Add Reactions
-   - General:
-     - Manage Roles (reaction roles; see [REACTION_ROLES.md](REACTION_ROLES.md))
-     - View Audit Log (tells a member who left the server from one who was kicked or banned)
-   - Moderation:
-     - Kick Members
-     - Ban Members
-     - Timeout Members
-     - Manage Messages (only for AI moderation, to delete messages; see [AI_MODERATION.md](AI_MODERATION.md))
+   | Permission                                                      | What for                                                                            |
+   | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+   | Send Messages, Read Message History, Read Messages/View Channels | Replies in channels, the mod-log channel, the messages of reaction-role bindings   |
+   | Add Reactions                                                   | Adding a binding's emoji to its message ([REACTION_ROLES.md](REACTION_ROLES.md))    |
+   | Manage Roles                                                    | Granting and removing reaction roles                                                |
+   | View Audit Log                                                  | Telling a member who left the server from one who was kicked or banned             |
+   | Kick Members, Ban Members, Timeout Members                      | The moderation commands and the warning escalation                                  |
+   | Manage Messages                                                 | Only for AI moderation, to delete messages ([AI_MODERATION.md](AI_MODERATION.md))   |
 
-4. Copy the generated URL and open it in your browser to add the bot to your server
-5. In Server Settings > Roles, keep the bot's role above the roles of the members it should moderate and above the roles it hands out
+3. Open the generated URL in your browser and add the bot to your server.
+4. In **Server Settings → Roles**, keep the bot's role above the roles of the members it should moderate and above the roles it hands out.
 
-#### D. Retrieving Application ID and Server ID
-- Application ID (Client ID): Located in "General Information" at the top
-- Server ID: Right-click on server in Discord > "Copy Server ID" (requires Developer Mode)
+## Find the IDs
 
-### 2. Configuring n8n
+Turn on Developer Mode in Discord (**User Settings → Advanced → Developer Mode**). Then:
 
-#### A. Importing the workflow
-The repository ships a ready workflow. In n8n use **Workflows → Import from File** with [`assistant-workflow.n8n.json`](assistant-workflow.n8n.json), set its credentials, activate it and copy the webhook's **Production URL**. [N8N_INTEGRATION.md](N8N_INTEGRATION.md) walks through each step. To build your own instead, add a "Webhook" trigger (POST) and end with a "Respond to Webhook" node.
+- **Server ID**, for `DISCORD_SERVER_ID`: right-click the server and choose **Copy Server ID**.
+- **Role IDs**, for `ALLOWED_ROLES_FOR_AI`: in **Server Settings → Roles**, right-click a role and choose **Copy Role ID**.
 
-#### B. Message Handling
-n8n will receive:
+With `ALLOWED_ROLES_FOR_AI` empty, every member may use the assistant.
+
+## Set up n8n
+
+The repository ships a ready workflow for the assistant. In n8n, use **Workflows → Import from File** with [`assistant-workflow.n8n.json`](assistant-workflow.n8n.json), set its credentials, activate it and copy the webhook's **Production URL** into `N8N_WORKFLOW_URL`. [N8N_INTEGRATION.md](N8N_INTEGRATION.md) walks through each step, and [AI_MODERATION.md](AI_MODERATION.md) does the same for the optional moderation workflow.
+
+To build your own workflow instead, start it with a **Webhook** trigger (POST) and end it with a **Respond to Webhook** node. The bot sends:
+
 ```json
 {
   "userId": "123456789",
@@ -62,164 +50,103 @@ n8n will receive:
   "message": "hello",
   "serverId": "987654321",
   "mode": "chat",
-  "timestamp": "2024-02-02T10:30:00.000Z",
+  "timestamp": "2026-02-02T10:30:00.000Z",
   "platform": "discord",
   "conversationContext": []
 }
 ```
 
-`mode` is `chat` for a plain DM and `code` for the `/code` command. `conversationContext` holds the user's recent exchanges with the bot.
+`mode` is `chat` for a plain DM and `code` for the `/code` command, and `conversationContext` holds the member's recent exchanges with the bot. The workflow answers with:
 
-#### C. Returning Response
-Your workflow should return a response in the format:
 ```json
 {
   "response": "Your response to the user"
 }
 ```
 
-### 3. Configuring Environment Variables
+## Fill in the environment
 
-1. Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
 
-2. Fill in the variables:
+The bot does not start without these four:
 
-```env
-# Discord Data - REQUIRED
-DISCORD_TOKEN=your_bot_token_here
-DISCORD_CLIENT_ID=your_client_id_here
-DISCORD_SERVER_ID=your_server_id_here
+| Variable            | Value                                         |
+| ------------------- | --------------------------------------------- |
+| `DISCORD_TOKEN`     | The bot token                                 |
+| `DISCORD_CLIENT_ID` | The Application ID                            |
+| `DISCORD_SERVER_ID` | The server ID                                 |
+| `N8N_WORKFLOW_URL`  | The Production URL of the assistant's webhook |
 
-# n8n - REQUIRED
-N8N_WORKFLOW_URL=https://your-n8n-instance.com/webhook/discord
+Most installations set these as well:
 
-# n8n - OPTIONAL in the bot, needed by the bundled workflows
-# Random secret (openssl rand -hex 32), same value as the webhooks' Header Auth
-N8N_API_KEY=replace_with_a_random_secret
+| Variable               | Value                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `N8N_API_KEY`          | A random secret (`openssl rand -hex 32`), sent as `X-API-Key`; the same value as the webhooks' Header Auth credential         |
+| `DB_PASSWORD`          | The database password. The other `DB_*` values default to `localhost`, `5432`, `discord_bot` and `bot_user`                   |
+| `ALLOWED_ROLES_FOR_AI` | Comma-separated IDs of the roles that may use the assistant; empty lets everyone use it                                       |
+| `BOT_LANGUAGE`         | The language the bot writes to Discord in: `en` (the default) or `pl`; see [I18N.md](I18N.md)                                 |
+| `MOD_LOG_CHANNEL_ID`   | The channel of the staff log: moderation, reaction roles, `/flushdb` and members who left                                     |
+| `RULES_TEXT`           | What `/rules` shows                                                                                                           |
 
-# Database - REQUIRED (the other DB_* values have defaults)
-DB_PASSWORD=your_secure_password_here
+Everything else, from AI moderation and the dashboard to the reply texts and the database connection, is described next to its variable in [`.env.example`](../.env.example).
 
-# AI moderation (issue #16) - OPTIONAL
-# Off by default. To enable, see docs/AI_MODERATION.md for the full step-by-step
-# n8n workflow setup. Once enabled, MOD_LOG_CHANNEL_ID becomes mandatory — in
-# shadow mode it's the only place verdicts surface.
-AI_MODERATION_MODE=off
-N8N_MODERATION_WORKFLOW_URL=
-MOD_LOG_CHANNEL_ID=
-AI_MOD_INCLUDE_CHANNELS=
-AI_MOD_EXEMPT_ROLES=
-AI_MOD_MUTE_THRESHOLD=3
-AI_MOD_BAN_THRESHOLD=100
-AI_MOD_MAX_CONCURRENT=2
-MOD_RULES_TEXT=
+## Start the bot
 
-# Bot Configuration - OPTIONAL
-# Language of the bot and dashboard (en, pl). See docs/I18N.md.
-BOT_LANGUAGE=en
-# Override the translated mention / no-permission replies. Empty = translated default.
-HARDCODED_MENTION_RESPONSE=
-RESTRICTED_RESPONSE=
-
-# Role with access to AI Assistant - OPTIONAL
-# If empty - everyone can use it
-# If provided - only those with these roles
-ALLOWED_ROLES_FOR_AI=role_id_1,role_id_2,role_id_3
-
-# Logging
-NODE_ENV=production
-LOG_LEVEL=info
-```
-
-### 4. Getting Role ID
-
-To get the role ID:
-1. In Discord go to Server Settings > Roles
-2. Enable Developer Mode in Discord (User Settings > Advanced > Developer Mode)
-3. Right-click on the role and select "Copy Role ID"
-If `ALLOWED_ROLES_FOR_AI` is empty, everyone can send messages to the AI Assistant.
-
-### 5. Installation and Running
-
-With Docker Compose, which also starts PostgreSQL and applies the migrations (see [DOCKER_SETUP.md](DOCKER_SETUP.md)):
+With Docker Compose, which also starts PostgreSQL and applies the migrations ([DOCKER_SETUP.md](DOCKER_SETUP.md)):
 
 ```bash
 docker compose up -d
 ```
 
-Without Docker, with PostgreSQL already running:
+Without Docker, with PostgreSQL running and the `DB_*` values set:
 
 ```bash
-# Install dependencies
 npm ci
-
-# Build the project
 npm run build
-
-# Create the database tables
 npm run migrate:up
-
-# Run the bot
 npm start
-
-# Or for development with auto-reload
-npm run dev
 ```
 
-### 6. Verification
+For development, `npm run dev` instead of `npm start` rebuilds and restarts the bot whenever something under `src/` changes. The bot registers its slash commands with Discord at every start.
 
-The bot should be online on Discord. Check:
+## Check that it works
 
-1. **Mentioning in chat** (public channel):
-   ```
-   @BotName
-   ```
-   Bot should reply that you can DM it (or with `HARDCODED_MENTION_RESPONSE`, if set)
+1. Mention the bot in a server channel: it replies that you can DM it, or with `HARDCODED_MENTION_RESPONSE` if you set it.
+2. Send it a DM, as a member allowed to use the assistant: the message goes to n8n and the answer comes back.
+3. In the same DM, `/help` lists the commands you may use.
+4. Read the log: `docker compose logs discord-bot`, or `logs/combined.log` without Docker.
 
-2. **Private message** (if you're in an authorized role):
-   ```
-   hello
-   ```
-   Bot should send to n8n and return a response
+## Keeping it safe
 
-3. **Slash command** in the same DM: `/help` lists the commands you can use
+- Never commit `.env`: it holds the bot token, the n8n secret and the database password.
+- Set `ALLOWED_ROLES_FOR_AI` to keep the assistant to the roles you choose.
+- [SECURITY.md](../SECURITY.md) lists what the bot guarantees and what it does not protect against, and [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) what to check before it goes into production.
 
-4. **Checking logs** - `docker compose logs discord-bot`, or `logs/combined.log` without Docker
+## Troubleshooting
 
-## 🔐 Security
+### The bot does not connect
 
-- 🔒 Never commit `.env` to Git
-- 🔑 Keep `DISCORD_TOKEN` secret
-- 👥 Configure `ALLOWED_ROLES_FOR_AI` to restrict access
-- 📝 Regularly check error logs
+- Check `DISCORD_TOKEN`; after a reset in the Developer Portal the old token stops working.
+- Check that the bot is on your server, with the permissions above.
+- Read the log: `docker compose logs -f discord-bot`, or `tail -f logs/combined.log` without Docker.
 
-## 🐛 Troubleshooting
+### Commands do not work
 
-### Bot won't connect
-- ✅ Check if `DISCORD_TOKEN` is correct
-- ✅ Check if bot has permissions on the server
-- ✅ Check logs: `docker compose logs -f discord-bot`, or `tail -f logs/combined.log` without Docker
+- Run them in a DM with the bot; in a server channel the bot only points you to DMs.
+- Check that the bot was invited with the `applications.commands` scope.
+- Give Discord a few minutes after the bot starts to show its commands.
 
-### Commands don't work
-- ✅ Run them in a DM with the bot; in a server channel the bot only points you to DMs
-- ✅ Make sure the bot was invited with the `applications.commands` scope
-- ✅ Wait a few minutes - Discord needs to synchronize them
+### A DM does not reach n8n
 
-### DM doesn't send to n8n
-- ✅ Check `N8N_WORKFLOW_URL`
-- ✅ Check if user has the allowed role (if `ALLOWED_ROLES_FOR_AI` is set)
-- ✅ Check in n8n's Executions view whether the workflow ran
-- ✅ Check that the Message Content intent is enabled
+- Check `N8N_WORKFLOW_URL` and `N8N_API_KEY`.
+- With `ALLOWED_ROLES_FOR_AI` set, check that the member holds one of those roles.
+- Look in n8n's **Executions** view for a run of the workflow.
+- Check that the Message Content intent is on.
 
-### User without access
-- ✅ Check if they have the role from `ALLOWED_ROLES_FOR_AI`
-- ✅ If `ALLOWED_ROLES_FOR_AI` is empty - everyone has access
+## Further reading
 
-## 📚 Additional Resources
-
-- [Discord.js Documentation](https://discord.js.org/)
-- [n8n Documentation](https://docs.n8n.io/)
-- [Discord API Documentation](https://discord.com/developers/docs)
+- [discord.js documentation](https://discord.js.org/)
+- [n8n documentation](https://docs.n8n.io/)
+- [Discord developer documentation](https://discord.com/developers/docs)
