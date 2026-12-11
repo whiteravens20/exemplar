@@ -62,7 +62,9 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${HEALTH_CHECK_PORT:-3000}:3000"
+      # The host's loopback only: the health check below runs inside the
+      # container, and `curl localhost:3000/health` on the host needs no more.
+      - "127.0.0.1:${HEALTH_CHECK_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
       interval: 30s
