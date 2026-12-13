@@ -127,6 +127,12 @@ export type ModerationEventType =
   | 'data_flush'
   // A member left, on their own or removed by someone other than the bot.
   | 'member_leave'
+  // Done in Discord itself, read from the audit log. Timeouts, bans, unbans,
+  // deletes and role changes reuse the types above, with `source: 'discord'`
+  // in the metadata.
+  | 'nickname'
+  | 'prune'
+  | 'automod'
   // Reserved for the User Feedback & Rating System (issue #17).
   | 'feedback';
 

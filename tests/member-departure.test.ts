@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AuditLogEvent } from 'discord.js';
-import { findDeparture } from '../src/utils/member-departure.js';
+import { departureNear, findDeparture, trackDeparture } from '../src/utils/member-departure.js';
 
 const NO_WAIT = [0, 0, 0];
 /** What one lookup reads, in this order. */
@@ -145,5 +145,26 @@ describe('findDeparture', () => {
       kind: 'unknown',
       error: 'Missing Permissions',
     });
+  });
+});
+
+describe('trackDeparture', () => {
+  it('keeps what it found for an audit-log entry near the departure', async () => {
+    const ban = entry(AuditLogEvent.MemberBanAdd, { targetId: 'tracked' });
+    const found = await trackDeparture(guildWith([ban]), 'tracked', NO_WAIT);
+    expect(found.kind).toBe('banned');
+    expect(await departureNear('tracked', Date.now())).toEqual(found);
+    expect(departureNear('tracked', Date.now() + 60_000)).toBeNull();
+    expect(departureNear('someone-else', Date.now())).toBeNull();
+  });
+
+  it('forgets departures once no entry can belong to them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await trackDeparture(guildWith([]), 'early', NO_WAIT);
+    const leftAt = Date.now();
+    vi.setSystemTime(leftAt + 60_000);
+    await trackDeparture(guildWith([]), 'later', NO_WAIT);
+    expect(departureNear('early', leftAt)).toBeNull();
+    expect(departureNear('later', Date.now())).not.toBeNull();
   });
 });

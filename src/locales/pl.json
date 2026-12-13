@@ -409,6 +409,44 @@
     "noRoles": "brak",
     "notKnown": "nieznana"
   },
+  "staffLog": {
+    "footer": "Wykonane w Discordzie, nie przez tego bota",
+    "unknownActor": "nieznany",
+    "withReason": "{{text}}. Powód: {{reason}}",
+    "none": "(brak)",
+    "rolesTitle": "Zmiana ról",
+    "nicknameTitle": "Zmiana pseudonimu",
+    "bulkDeleteTitle": "Masowe usunięcie wiadomości",
+    "pruneTitle": "Usunięcie nieaktywnych członków",
+    "pruneReason_one": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dzień",
+    "pruneReason_few": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dni",
+    "pruneReason_many": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dni",
+    "days_one": "{{count}} dzień",
+    "days_few": "{{count}} dni",
+    "days_many": "{{count}} dni",
+    "messages_one": "{{count}} wiadomość",
+    "messages_few": "{{count}} wiadomości",
+    "messages_many": "{{count}} wiadomości",
+    "fields": {
+      "added": "Nadane role",
+      "removed": "Odebrane role",
+      "before": "Przed",
+      "after": "Po",
+      "membersRemoved": "Usunięci członkowie",
+      "inactiveFor": "Nieaktywni przez",
+      "messages": "Wiadomości",
+      "rule": "Reguła"
+    },
+    "automod": {
+      "actor": "AutoMod",
+      "block": "AutoMod zablokował wiadomość",
+      "flag": "AutoMod oznaczył wiadomość",
+      "timeout": "AutoMod wyciszył członka",
+      "quarantine": "AutoMod objął członka kwarantanną",
+      "rule": "Reguła: {{rule}}",
+      "unknownRule": "nieznana"
+    }
+  },
   "dashboard": {
     "title": "Panel moderacji",
     "login": {
@@ -527,6 +565,9 @@
       "reaction_role": "konfiguracja ról za reakcje",
       "data_flush": "wyczyszczenie danych",
       "member_leave": "odejście z serwera",
+      "nickname": "zmiana pseudonimu",
+      "prune": "usunięcie nieaktywnych",
+      "automod": "AutoMod",
       "feedback": "opinia"
     },
     "severities": {
@@ -557,6 +598,11 @@
       "flush": "wyczyszczenie danych",
       "left": "wyjście",
       "prune": "usunięcie nieaktywnych",
+      "nickname": "zmiana pseudonimu",
+      "bulk_delete": "masowe usunięcie",
+      "block": "zablokowanie wiadomości",
+      "flag": "oznaczenie wiadomości",
+      "quarantine": "kwarantanna",
       "unknown": "nieznana"
     },
     "callback": {

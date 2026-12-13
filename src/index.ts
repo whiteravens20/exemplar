@@ -29,6 +29,7 @@ import messageReactionAddEvent from './events/messageReactionAdd.js';
 import messageReactionRemoveEvent from './events/messageReactionRemove.js';
 import guildRoleDeleteEvent from './events/guildRoleDelete.js';
 import guildMemberRemoveEvent from './events/guildMemberRemove.js';
+import guildAuditLogEntryCreateEvent from './events/guildAuditLogEntryCreate.js';
 
 // Import slash commands
 import banCommand from './slashcommands/ban.js';
@@ -115,6 +116,7 @@ const events = [
   messageReactionRemoveEvent,
   guildRoleDeleteEvent,
   guildMemberRemoveEvent,
+  guildAuditLogEntryCreateEvent,
 ];
 
 for (const event of events) {

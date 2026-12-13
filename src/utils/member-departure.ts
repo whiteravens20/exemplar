@@ -74,3 +74,30 @@ export async function findDeparture(
   }
   return { kind: 'left' };
 }
+
+/** Departures still within the match window, with what their lookup found. */
+const recent = new Map<string, { at: number; departure: Promise<Departure> }>();
+
+/**
+ * Find out why a member left, and keep the answer for the audit-log entry of a
+ * ban, which arrives on its own: a ban of a member is logged as their departure.
+ */
+export function trackDeparture(
+  guild: Guild,
+  userId: string,
+  delays: readonly number[] = LOOKUP_DELAYS_MS
+): Promise<Departure> {
+  const at = Date.now();
+  for (const [id, earlier] of recent) {
+    if (at - earlier.at > MATCH_WINDOW_MS) recent.delete(id);
+  }
+  const departure = findDeparture(guild, userId, delays);
+  recent.set(userId, { at, departure });
+  return departure;
+}
+
+/** The departure of a member within the match window of `at`, if there was one. */
+export function departureNear(userId: string, at: number): Promise<Departure> | null {
+  const found = recent.get(userId);
+  return found && Math.abs(found.at - at) <= MATCH_WINDOW_MS ? found.departure : null;
+}

@@ -394,6 +394,41 @@
     "noRoles": "none",
     "notKnown": "unknown"
   },
+  "staffLog": {
+    "footer": "Done in Discord, not by this bot",
+    "unknownActor": "unknown",
+    "withReason": "{{text}}. Reason: {{reason}}",
+    "none": "(none)",
+    "rolesTitle": "Roles changed",
+    "nicknameTitle": "Nickname changed",
+    "bulkDeleteTitle": "Messages deleted in bulk",
+    "pruneTitle": "Members pruned",
+    "pruneReason_one": "Members removed: {{removed}}, inactive for {{count}} day",
+    "pruneReason_other": "Members removed: {{removed}}, inactive for {{count}} days",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "messages_one": "{{count}} message",
+    "messages_other": "{{count}} messages",
+    "fields": {
+      "added": "Roles added",
+      "removed": "Roles removed",
+      "before": "Before",
+      "after": "After",
+      "membersRemoved": "Members removed",
+      "inactiveFor": "Inactive for",
+      "messages": "Messages",
+      "rule": "Rule"
+    },
+    "automod": {
+      "actor": "AutoMod",
+      "block": "AutoMod blocked a message",
+      "flag": "AutoMod flagged a message",
+      "timeout": "AutoMod timed out a member",
+      "quarantine": "AutoMod quarantined a member",
+      "rule": "Rule: {{rule}}",
+      "unknownRule": "unknown"
+    }
+  },
   "dashboard": {
     "title": "Moderation Dashboard",
     "login": {
@@ -510,6 +545,9 @@
       "reaction_role": "reaction role setup",
       "data_flush": "data cleared",
       "member_leave": "member left",
+      "nickname": "nickname changed",
+      "prune": "members pruned",
+      "automod": "AutoMod",
       "feedback": "feedback"
     },
     "severities": {
@@ -540,6 +578,11 @@
       "flush": "data cleared",
       "left": "left",
       "prune": "prune",
+      "nickname": "nickname",
+      "bulk_delete": "bulk delete",
+      "block": "message blocked",
+      "flag": "message flagged",
+      "quarantine": "quarantine",
       "unknown": "unknown"
     },
     "callback": {

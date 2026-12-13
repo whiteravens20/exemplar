@@ -1,6 +1,7 @@
 import {
   ChannelType,
   EmbedBuilder,
+  escapeMarkdown,
   type Guild,
   type GuildMember,
   type PartialGuildMember,
@@ -14,6 +15,7 @@ import { t } from './i18n.js';
 import type { BotRoleProblem } from './reaction-roles.js';
 import type { ReactionChange } from './reaction-role-manager.js';
 import type { Departure } from './member-departure.js';
+import type { RoleRef, StaffAction } from './staff-actions.js';
 import type {
   ModerationActorType,
   ModerationEventType,
@@ -24,7 +26,8 @@ import type {
 /**
  * Entries for the server's staff about what happened besides moderation by the
  * bot: roles handed out through reactions, changes to the reaction-role
- * bindings, a cleared database and members who left. Each one goes to the
+ * bindings, a cleared database, members who left, and what staff, other bots
+ * and AutoMod did to members in Discord itself. Each one goes to the
  * dashboard's event log and, when MOD_LOG_CHANNEL_ID is set, to the mod-log
  * channel, as moderation does.
  */
@@ -48,7 +51,21 @@ interface Who {
   tag: string | null;
 }
 
-interface Entry {
+/** Someone an audit-log entry names, looked up for a name. */
+export interface Person extends Who {
+  bot: boolean;
+}
+
+/** Who did what to whom, from one audit-log entry. */
+export interface StaffActionContext {
+  executor: Person | null;
+  target: Person | null;
+  reason: string | null;
+  auditLogEntryId: string;
+}
+
+/** One row of the dashboard's event log. */
+interface Row {
   guild: Guild;
   eventType: ModerationEventType;
   severity: ModerationSeverity;
@@ -56,12 +73,18 @@ interface Entry {
   actor?: Who | null;
   /** Shown when there is no actor, or in place of its tag. */
   actorLabel?: string;
-  target?: User;
+  target?: Who | null;
+  channelId?: string | null;
   action: string;
-  reason: string;
+  reason: string | null;
   metadata: Record<string, unknown>;
+}
+
+interface Entry extends Row {
   embed: EmbedBuilder;
 }
+
+type Field = { name: string; value: string; inline?: boolean };
 
 const COLOR = {
   grant: 0x2ecc71,
@@ -73,21 +96,25 @@ const COLOR = {
   removed: 0xe74c3c,
 };
 
-async function write(entry: Entry): Promise<void> {
-  const actorLabel = entry.actorLabel ?? entry.actor?.tag ?? entry.actor?.id ?? null;
+async function record(row: Row): Promise<void> {
   await moderationLogRepo.record({
-    guildId: entry.guild.id,
-    eventType: entry.eventType,
-    severity: entry.severity,
-    actorType: entry.actorType,
-    actorId: entry.actor?.id ?? null,
-    actorLabel,
-    targetUserId: entry.target?.id ?? null,
-    targetUsername: entry.target?.tag ?? null,
-    action: entry.action,
-    reason: entry.reason,
-    metadata: entry.metadata,
+    guildId: row.guild.id,
+    eventType: row.eventType,
+    severity: row.severity,
+    actorType: row.actorType,
+    actorId: row.actor?.id ?? null,
+    actorLabel: row.actorLabel ?? row.actor?.tag ?? row.actor?.id ?? null,
+    targetUserId: row.target?.id ?? null,
+    targetUsername: row.target?.tag ?? null,
+    channelId: row.channelId ?? null,
+    action: row.action,
+    reason: row.reason,
+    metadata: row.metadata,
   });
+}
+
+async function write(entry: Entry): Promise<void> {
+  await record(entry);
   await postToModLog(entry.guild, entry.embed.setTimestamp(), entry.eventType);
 }
 
@@ -111,15 +138,20 @@ function messageLink(row: ReactionRoleRow): string {
   return `https://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}`;
 }
 
-/** Role mentions that fit in one embed field, whole ones only. */
-function mentionList(roleIds: string[]): string {
+/** As many whole items as fit in one embed field. */
+function fitField(items: string[]): string {
   let out = '';
-  for (const id of roleIds) {
-    const next = out ? `${out} <@&${id}>` : `<@&${id}>`;
+  for (const item of items) {
+    const next = out ? `${out} ${item}` : item;
     if (next.length > 1020) return `${out} …`;
     out = next;
   }
   return out;
+}
+
+/** Role mentions that fit in one embed field, whole ones only. */
+function mentionList(roleIds: string[]): string {
+  return fitField(roleIds.map((id) => `<@&${id}>`));
 }
 
 function userValue(user: Who): string {
@@ -398,4 +430,293 @@ export async function logMemberLeave(
         }
       ),
   });
+}
+
+// ── What staff, other bots and AutoMod do in Discord itself ──────────────────
+
+const STAFF_COLOR = {
+  mute: 0x9b59b6,
+  unmute: 0x2ecc71,
+  nickname: 0x3498db,
+  ban: 0xe74c3c,
+  unban: 0x2ecc71,
+  prune: 0xe74c3c,
+  delete: 0x95a5a6,
+  automod: 0xe67e22,
+};
+
+/** Roles as the mod-log shows them: a mention, or the name of a deleted role. */
+function roleList(guild: Guild, roles: RoleRef[]): string {
+  return fitField(
+    roles.map((role) => (guild.roles.cache.has(role.id) ? `<@&${role.id}>` : `@${role.name}`))
+  );
+}
+
+/** The same as plain text, for the dashboard, which shows a mention as written. */
+function roleNames(roles: RoleRef[]): string {
+  return roles.map((role) => `@${role.name}`).join(', ');
+}
+
+function withReason(text: string, reason: string | null): string {
+  return reason ? t('staffLog.withReason', { text, reason }) : text;
+}
+
+function nickValue(nick: string | null): string {
+  return nick === null ? t('staffLog.none') : escapeMarkdown(nick);
+}
+
+/**
+ * Something staff, another bot, an integration or AutoMod did in Discord
+ * itself, read from the server's audit log. One embed per audit-log entry; a
+ * role change that adds and removes roles at once is a row of each type in the
+ * dashboard.
+ */
+export async function logStaffAction(
+  guild: Guild,
+  action: StaffAction,
+  context: StaffActionContext
+): Promise<void> {
+  const { executor, target, reason } = context;
+  const automod = action.kind === 'automod';
+  const base = {
+    guild,
+    actorType: (automod || executor?.bot ? 'system' : 'human') as ModerationActorType,
+    actor: automod ? null : executor,
+    actorLabel: automod
+      ? t('staffLog.automod.actor')
+      : executor
+        ? undefined
+        : t('staffLog.unknownActor'),
+    target,
+  };
+  const metadata = { source: 'discord', auditLogEntryId: context.auditLogEntryId };
+  const who: Field[] = [];
+  if (target) who.push({ name: t('moderation.fields.user'), value: userValue(target), inline: true });
+  if (!automod) {
+    who.push({
+      name: t('moderation.fields.moderator'),
+      value: executor ? userValue(executor) : t('staffLog.unknownActor'),
+      inline: true,
+    });
+  }
+  const reasonField = (fallback?: string): Field[] => {
+    const text = reason ?? fallback;
+    return text ? [{ name: t('moderation.fields.reason'), value: text.slice(0, 1024) }] : [];
+  };
+  const channelField = (id: string | null): Field[] =>
+    id ? [{ name: t('moderation.fields.channel'), value: `<#${id}>`, inline: true }] : [];
+
+  const rows: Row[] = [];
+  const embed = new EmbedBuilder().setFooter({ text: t('staffLog.footer') });
+  switch (action.kind) {
+    case 'roles': {
+      const { added, removed } = action;
+      if (added.length > 0) {
+        rows.push({
+          ...base,
+          eventType: 'role_grant',
+          severity: 'info',
+          action: 'grant',
+          reason: withReason(roleNames(added), reason),
+          metadata: { ...metadata, roles: added },
+        });
+      }
+      if (removed.length > 0) {
+        rows.push({
+          ...base,
+          eventType: 'role_revoke',
+          severity: 'info',
+          action: 'revoke',
+          reason: withReason(roleNames(removed), reason),
+          metadata: { ...metadata, roles: removed },
+        });
+      }
+      const both = added.length > 0 && removed.length > 0;
+      embed
+        .setColor(both ? COLOR.binding : added.length > 0 ? COLOR.grant : COLOR.revoke)
+        .setTitle(`🎭 ${t('staffLog.rolesTitle')}`)
+        .addFields(
+          ...who,
+          ...(added.length > 0
+            ? [{ name: t('staffLog.fields.added'), value: roleList(guild, added) }]
+            : []),
+          ...(removed.length > 0
+            ? [{ name: t('staffLog.fields.removed'), value: roleList(guild, removed) }]
+            : []),
+          ...reasonField()
+        );
+      break;
+    }
+    case 'timeout': {
+      rows.push({
+        ...base,
+        eventType: 'mute',
+        severity: 'medium',
+        action: 'timeout',
+        reason,
+        metadata: { ...metadata, until: action.until },
+      });
+      const until = Date.parse(action.until);
+      embed
+        .setColor(STAFF_COLOR.mute)
+        .setTitle(`🔨 ${t('moderation.mute.logTitle')}`)
+        .addFields(
+          ...who,
+          ...(Number.isNaN(until)
+            ? []
+            : [
+                {
+                  name: t('moderation.fields.expires'),
+                  value: `<t:${Math.floor(until / 1000)}:R>`,
+                  inline: true,
+                },
+              ]),
+          ...reasonField(t('moderation.noReason'))
+        );
+      break;
+    }
+    case 'timeoutLifted':
+      rows.push({ ...base, eventType: 'unmute', severity: 'info', action: 'unmute', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.unmute)
+        .setTitle(`🔨 ${t('moderation.unmute.logTitle')}`)
+        .addFields(...who, ...reasonField());
+      break;
+    case 'nickname': {
+      const change = `${action.before ?? t('staffLog.none')} → ${action.after ?? t('staffLog.none')}`;
+      rows.push({
+        ...base,
+        eventType: 'nickname',
+        severity: 'info',
+        action: 'nickname',
+        reason: withReason(change, reason),
+        metadata: { ...metadata, before: action.before, after: action.after },
+      });
+      embed
+        .setColor(STAFF_COLOR.nickname)
+        .setTitle(`✏️ ${t('staffLog.nicknameTitle')}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.before'), value: nickValue(action.before), inline: true },
+          { name: t('staffLog.fields.after'), value: nickValue(action.after), inline: true },
+          ...reasonField()
+        );
+      break;
+    }
+    case 'ban':
+      rows.push({ ...base, eventType: 'ban', severity: 'high', action: 'ban', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.ban)
+        .setTitle(`🔨 ${t('moderation.ban.logTitle')}`)
+        .addFields(...who, ...reasonField(t('moderation.noReason')));
+      break;
+    case 'unban':
+      rows.push({ ...base, eventType: 'unban', severity: 'info', action: 'unban', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.unban)
+        .setTitle(`🔨 ${t('moderation.unban.logTitle')}`)
+        .addFields(...who, ...reasonField(t('moderation.noReason')));
+      break;
+    case 'prune':
+      rows.push({
+        ...base,
+        eventType: 'prune',
+        severity: 'medium',
+        action: 'prune',
+        reason: withReason(
+          t('staffLog.pruneReason', { removed: action.removed, count: action.days }),
+          reason
+        ),
+        metadata: { ...metadata, removed: action.removed, days: action.days },
+      });
+      embed
+        .setColor(STAFF_COLOR.prune)
+        .setTitle(`🔨 ${t('staffLog.pruneTitle')}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.membersRemoved'), value: String(action.removed), inline: true },
+          {
+            name: t('staffLog.fields.inactiveFor'),
+            value: t('staffLog.days', { count: action.days }),
+            inline: true,
+          },
+          ...reasonField()
+        );
+      break;
+    case 'messageDelete':
+      rows.push({
+        ...base,
+        eventType: 'delete',
+        severity: 'low',
+        action: 'delete',
+        channelId: action.channelId,
+        reason,
+        metadata: { ...metadata, count: action.count },
+      });
+      embed
+        .setColor(STAFF_COLOR.delete)
+        .setTitle(t('moderation.delete.logTitle'))
+        .addFields(
+          ...who,
+          ...channelField(action.channelId),
+          ...(action.count > 1
+            ? [
+                {
+                  name: t('staffLog.fields.messages'),
+                  value: t('staffLog.messages', { count: action.count }),
+                  inline: true,
+                },
+              ]
+            : []),
+          ...reasonField()
+        );
+      break;
+    case 'bulkDelete': {
+      const messages = t('staffLog.messages', { count: action.count });
+      rows.push({
+        ...base,
+        eventType: 'delete',
+        severity: 'low',
+        action: 'bulk_delete',
+        channelId: action.channelId,
+        reason: withReason(messages, reason),
+        metadata: { ...metadata, count: action.count },
+      });
+      embed
+        .setColor(STAFF_COLOR.delete)
+        .setTitle(`🗑️ ${t('staffLog.bulkDeleteTitle')}`)
+        .addFields(
+          ...who,
+          ...channelField(action.channelId),
+          { name: t('staffLog.fields.messages'), value: messages, inline: true },
+          ...reasonField()
+        );
+      break;
+    }
+    case 'automod': {
+      const rule = action.rule ?? t('staffLog.automod.unknownRule');
+      rows.push({
+        ...base,
+        eventType: 'automod',
+        severity: action.action === 'block' || action.action === 'flag' ? 'low' : 'medium',
+        action: action.action,
+        channelId: action.channelId,
+        reason: t('staffLog.automod.rule', { rule }),
+        // Whom Discord names as the one who did it on these entries is kept
+        // here: the mod-log names AutoMod.
+        metadata: { ...metadata, rule: action.rule, executorId: executor?.id ?? null },
+      });
+      embed
+        .setColor(STAFF_COLOR.automod)
+        .setTitle(`🛡️ ${t(`staffLog.automod.${action.action}`)}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.rule'), value: rule.slice(0, 1024), inline: true },
+          ...channelField(action.channelId)
+        );
+      break;
+    }
+  }
+  for (const row of rows) await record(row);
+  await postToModLog(guild, embed.setTimestamp(), rows[0]?.eventType ?? action.kind);
 }

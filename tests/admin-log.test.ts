@@ -16,6 +16,8 @@ import {
   logMemberLeave,
   logReactionRole,
   logReactionRoleFailure,
+  logStaffAction,
+  type StaffActionContext,
 } from '../src/utils/admin-log.js';
 import moderationLogRepo from '../src/db/repositories/moderation-log-repository.js';
 import logger from '../src/utils/logger.js';
@@ -69,6 +71,9 @@ function setup() {
     const embed = send.mock.calls.at(-1)?.[0]?.embeds[0]?.data;
     return {
       title: embed?.title,
+      color: embed?.color,
+      footer: embed?.footer?.text,
+      names: (embed?.fields ?? []).map((f: any) => f.name),
       fields: Object.fromEntries((embed?.fields ?? []).map((f: any) => [f.name, f.value])),
     };
   };
@@ -364,5 +369,244 @@ describe('a departure in the admin log', () => {
     expect(value.length).toBeLessThanOrEqual(1024);
     expect(value.endsWith(' …')).toBe(true);
     expect(value.replace(/ …$/, '').split(' ').every((m) => /^<@&\d+>$/.test(m))).toBe(true);
+  });
+});
+
+describe('what staff, other bots and AutoMod do in Discord, in the admin log', () => {
+  const moderator = { id: 'a1', tag: 'admin', bot: false };
+  const target = { id: 'u1', tag: 'member', bot: false };
+  const context = (overrides: Partial<StaffActionContext> = {}): StaffActionContext => ({
+    executor: moderator,
+    target,
+    reason: null,
+    auditLogEntryId: 'e1',
+    ...overrides,
+  });
+  const fromDiscord = { source: 'discord', auditLogEntryId: 'e1' };
+  const field = (key: string) => t(key as any) as string;
+
+  it('records roles added and removed at once as two rows, in one embed', async () => {
+    const { guild, sent, send } = setup();
+    const added = [{ id: 'r1', name: 'Gamer' }];
+    const removed = [{ id: 'r2', name: 'Artist' }, { id: 'gone', name: 'Old role' }];
+    await logStaffAction(guild, { kind: 'roles', added, removed }, context());
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(record).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        eventType: 'role_grant',
+        severity: 'info',
+        actorType: 'human',
+        actorId: 'a1',
+        actorLabel: 'admin',
+        targetUserId: 'u1',
+        action: 'grant',
+        reason: '@Gamer',
+        metadata: { ...fromDiscord, roles: added },
+      })
+    );
+    expect(record).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ eventType: 'role_revoke', action: 'revoke', reason: '@Artist, @Old role' })
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    const embed = sent();
+    expect(embed.title).toBe(`🎭 ${t('staffLog.rolesTitle')}`);
+    expect(embed.footer).toBe(t('staffLog.footer'));
+    expect(embed.fields[field('moderation.fields.user')]).toBe('member (u1)');
+    expect(embed.fields[field('moderation.fields.moderator')]).toBe('admin (a1)');
+    expect(embed.fields[field('staffLog.fields.added')]).toBe('<@&r1>');
+    // A role deleted since is shown by the name the audit log kept.
+    expect(embed.fields[field('staffLog.fields.removed')]).toBe('<@&r2> @Old role');
+  });
+
+  it('adds the reason to what the dashboard shows', async () => {
+    const { guild } = setup();
+    await logStaffAction(
+      guild,
+      { kind: 'roles', added: [{ id: 'r1', name: 'Gamer' }], removed: [] },
+      context({ reason: 'event winner' })
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: t('staffLog.withReason', { text: '@Gamer', reason: 'event winner' }) })
+    );
+  });
+
+  it('records a timeout with when it ends, and one lifted', async () => {
+    const { guild, sent } = setup();
+    const until = '2026-12-14T10:00:00.000000+00:00';
+    await logStaffAction(guild, { kind: 'timeout', until }, context());
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        eventType: 'mute',
+        severity: 'medium',
+        action: 'timeout',
+        reason: null,
+        metadata: { ...fromDiscord, until },
+      })
+    );
+    expect(sent().title).toBe(`🔨 ${t('moderation.mute.logTitle')}`);
+    expect(sent().fields[field('moderation.fields.expires')]).toBe(`<t:${Date.parse(until) / 1000}:R>`);
+    expect(sent().fields[field('moderation.fields.reason')]).toBe(t('moderation.noReason'));
+
+    await logStaffAction(guild, { kind: 'timeoutLifted' }, context());
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eventType: 'unmute', severity: 'info', action: 'unmute' })
+    );
+    expect(sent().title).toBe(`🔨 ${t('moderation.unmute.logTitle')}`);
+  });
+
+  it('records a nickname changed by someone else, as written', async () => {
+    const { guild, sent } = setup();
+    await logStaffAction(guild, { kind: 'nickname', before: 'my_*name*', after: null }, context());
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'nickname',
+        severity: 'info',
+        action: 'nickname',
+        reason: `my_*name* → ${t('staffLog.none')}`,
+        metadata: { ...fromDiscord, before: 'my_*name*', after: null },
+      })
+    );
+    expect(sent().title).toBe(`✏️ ${t('staffLog.nicknameTitle')}`);
+    expect(sent().fields[field('staffLog.fields.before')]).toBe('my\\_\\*name\\*');
+    expect(sent().fields[field('staffLog.fields.after')]).toBe(t('staffLog.none'));
+  });
+
+  it('records a ban and an unban', async () => {
+    const { guild, sent } = setup();
+    await logStaffAction(guild, { kind: 'ban' }, context({ reason: 'raid' }));
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eventType: 'ban', severity: 'high', action: 'ban', reason: 'raid' })
+    );
+    expect(sent().title).toBe(`🔨 ${t('moderation.ban.logTitle')}`);
+    expect(sent().fields[field('moderation.fields.reason')]).toBe('raid');
+
+    await logStaffAction(guild, { kind: 'unban' }, context());
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eventType: 'unban', severity: 'info', action: 'unban', reason: null })
+    );
+    expect(sent().title).toBe(`🔨 ${t('moderation.unban.logTitle')}`);
+  });
+
+  it('records a prune, which names nobody', async () => {
+    const { guild, sent } = setup();
+    await logStaffAction(guild, { kind: 'prune', removed: 3, days: 7 }, context({ target: null }));
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'prune',
+        severity: 'medium',
+        action: 'prune',
+        targetUserId: null,
+        reason: t('staffLog.pruneReason', { removed: 3, count: 7 }),
+        metadata: { ...fromDiscord, removed: 3, days: 7 },
+      })
+    );
+    expect(sent().names).not.toContain(field('moderation.fields.user'));
+    expect(sent().fields[field('staffLog.fields.membersRemoved')]).toBe('3');
+    expect(sent().fields[field('staffLog.fields.inactiveFor')]).toBe(t('staffLog.days', { count: 7 }));
+  });
+
+  it('records a deleted message with its channel, and a bulk delete', async () => {
+    const { guild, sent } = setup();
+    await logStaffAction(guild, { kind: 'messageDelete', channelId: 'c1', count: 1 }, context());
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ eventType: 'delete', severity: 'low', action: 'delete', channelId: 'c1' })
+    );
+    expect(sent().title).toBe(t('moderation.delete.logTitle'));
+    expect(sent().fields[field('moderation.fields.channel')]).toBe('<#c1>');
+    // One message is the usual count: Discord sends no event for the later ones.
+    expect(sent().names).not.toContain(field('staffLog.fields.messages'));
+
+    await logStaffAction(
+      guild,
+      { kind: 'bulkDelete', channelId: 'c1', count: 12 },
+      context({ target: null })
+    );
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        eventType: 'delete',
+        action: 'bulk_delete',
+        channelId: 'c1',
+        targetUserId: null,
+        reason: t('staffLog.messages', { count: 12 }),
+      })
+    );
+    expect(sent().title).toBe(`🗑️ ${t('staffLog.bulkDeleteTitle')}`);
+    expect(sent().fields[field('staffLog.fields.messages')]).toBe(t('staffLog.messages', { count: 12 }));
+  });
+
+  it('names AutoMod, and keeps the ID Discord gave as the one who did it', async () => {
+    const { guild, sent } = setup();
+    await logStaffAction(
+      guild,
+      { kind: 'automod', action: 'timeout', rule: 'No slurs', channelId: 'c1' },
+      context({ executor: target })
+    );
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'automod',
+        severity: 'medium',
+        actorType: 'system',
+        actorId: null,
+        actorLabel: t('staffLog.automod.actor'),
+        targetUserId: 'u1',
+        channelId: 'c1',
+        action: 'timeout',
+        reason: t('staffLog.automod.rule', { rule: 'No slurs' }),
+        metadata: { ...fromDiscord, rule: 'No slurs', executorId: 'u1' },
+      })
+    );
+    expect(sent().title).toBe(`🛡️ ${t('staffLog.automod.timeout')}`);
+    expect(sent().names).not.toContain(field('moderation.fields.moderator'));
+    expect(sent().fields[field('staffLog.fields.rule')]).toBe('No slurs');
+
+    await logStaffAction(
+      guild,
+      { kind: 'automod', action: 'quarantine', rule: null, channelId: null },
+      context({ executor: target })
+    );
+    expect(sent().fields[field('staffLog.fields.rule')]).toBe(t('staffLog.automod.unknownRule'));
+  });
+
+  it('marks another bot as a system actor, and says when nobody is named', async () => {
+    const { guild, sent } = setup();
+    const helper = { id: 'b1', tag: 'Helper#0001', bot: true };
+    await logStaffAction(guild, { kind: 'unban' }, context({ executor: helper }));
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actorType: 'system', actorId: 'b1', actorLabel: 'Helper#0001' })
+    );
+    expect(sent().fields[field('moderation.fields.moderator')]).toBe('Helper#0001 (b1)');
+
+    await logStaffAction(guild, { kind: 'unban' }, context({ executor: null }));
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actorType: 'human', actorId: null, actorLabel: t('staffLog.unknownActor') })
+    );
+    expect(sent().fields[field('moderation.fields.moderator')]).toBe(t('staffLog.unknownActor'));
+  });
+
+  it('keeps every field within what Discord accepts', async () => {
+    const { guild, send } = setup();
+    const many = Array.from({ length: 80 }, (_, i) => ({
+      id: String(10_000_000_000_000_000n + BigInt(i)),
+      name: `role ${i}`,
+    }));
+    const long = 'x'.repeat(2_000);
+    const actions = [
+      { kind: 'roles', added: many, removed: many },
+      { kind: 'nickname', before: null, after: null },
+      { kind: 'ban' },
+      { kind: 'prune', removed: 0, days: 1 },
+      { kind: 'automod', action: 'block', rule: long, channelId: null },
+    ] as const;
+    for (const action of actions) {
+      await logStaffAction(guild, action as any, context({ reason: long }));
+    }
+    for (const call of send.mock.calls as any[]) {
+      for (const f of call[0].embeds[0].data.fields) {
+        expect(f.value.length, f.name).toBeGreaterThan(0);
+        expect(f.value.length, f.name).toBeLessThanOrEqual(1024);
+      }
+    }
   });
 });
