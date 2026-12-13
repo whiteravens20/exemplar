@@ -303,6 +303,23 @@ describe('a departure in the admin log', () => {
     );
   });
 
+  it('says who pruned a member and after how many days', async () => {
+    const { guild, member, admin, sent } = setup();
+    await logMemberLeave(guild, member, { kind: 'pruned', executor: admin, days: 7 });
+    const pruned = t('memberLeave.pruned', { moderator: 'admin', count: 7 });
+    expect(pruned).toContain('7');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'medium',
+        actorType: 'human',
+        actorId: 'a1',
+        action: 'prune',
+        reason: pruned,
+      })
+    );
+    expect(sent().fields[t('memberLeave.fields.cause')]).toBe(pruned);
+  });
+
   it('says so when the cause could not be read', async () => {
     const { guild, member } = setup();
     await logMemberLeave(guild, member, { kind: 'unknown', error: 'Missing Permissions' });

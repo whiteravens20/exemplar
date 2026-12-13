@@ -387,6 +387,8 @@
     "kickedReason": "Kicked by {{moderator}}: {{reason}}",
     "banned": "Banned by {{moderator}}.",
     "bannedReason": "Banned by {{moderator}}: {{reason}}",
+    "pruned_one": "Pruned by {{moderator}}: inactive for at least {{count}} day.",
+    "pruned_other": "Pruned by {{moderator}}: inactive for at least {{count}} days.",
     "unknownModerator": "an unknown moderator",
     "unknown": "Couldn't tell whether they left or were removed: {{error}}",
     "noRoles": "none",
@@ -537,6 +539,7 @@
       "forget": "binding removed automatically",
       "flush": "data cleared",
       "left": "left",
+      "prune": "prune",
       "unknown": "unknown"
     },
     "callback": {

@@ -333,6 +333,11 @@ function departureText(departure: Exclude<Departure, { kind: 'byBot' }>): string
         ? t(`memberLeave.${departure.kind}Reason`, { moderator, reason: departure.reason })
         : t(`memberLeave.${departure.kind}`, { moderator });
     }
+    case 'pruned':
+      return t('memberLeave.pruned', {
+        moderator: departure.executor?.tag ?? t('memberLeave.unknownModerator'),
+        count: departure.days,
+      });
     case 'unknown':
       return t('memberLeave.unknown', { error: departure.error });
   }
@@ -348,7 +353,8 @@ export async function logMemberLeave(
   departure: Exclude<Departure, { kind: 'byBot' }>
 ): Promise<void> {
   const cause = departureText(departure);
-  const removed = departure.kind === 'kicked' || departure.kind === 'banned';
+  const removed =
+    departure.kind === 'kicked' || departure.kind === 'banned' || departure.kind === 'pruned';
   // A member the bot had not cached arrives without join date or roles.
   const roles = member.partial
     ? null
@@ -362,7 +368,9 @@ export async function logMemberLeave(
     actor: removed ? departure.executor : departure.kind === 'left' ? member.user : null,
     actorLabel: removed && !departure.executor ? t('memberLeave.unknownModerator') : undefined,
     target: member.user,
-    action: { left: 'left', kicked: 'kick', banned: 'ban', unknown: 'unknown' }[departure.kind],
+    action: { left: 'left', kicked: 'kick', banned: 'ban', pruned: 'prune', unknown: 'unknown' }[
+      departure.kind
+    ],
     reason: cause,
     metadata: {
       joinedAt: joinedAt ? new Date(joinedAt).toISOString() : null,

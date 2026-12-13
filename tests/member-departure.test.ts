@@ -1,15 +1,18 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AuditLogEvent } from 'discord.js';
 import { findDeparture } from '../src/utils/member-departure.js';
 
 const NO_WAIT = [0, 0, 0];
+/** What one lookup reads, in this order. */
+const READS = [AuditLogEvent.MemberKick, AuditLogEvent.MemberBanAdd, AuditLogEvent.MemberPrune];
 
 interface FakeEntry {
   action: AuditLogEvent;
-  targetId: string;
+  targetId: string | null;
   executorId: string;
   executor: { id: string; tag: string } | null;
   reason: string | null;
+  extra?: unknown;
   createdTimestamp: number;
 }
 
@@ -25,24 +28,36 @@ function entry(action: AuditLogEvent, overrides: Partial<FakeEntry> = {}): FakeE
   };
 }
 
+/** A prune entry: it names no member, only how many it removed and after how many days. */
+function prune(overrides: Partial<FakeEntry> = {}): FakeEntry {
+  return entry(AuditLogEvent.MemberPrune, {
+    targetId: null,
+    extra: { removed: 3, days: 7 },
+    ...overrides,
+  });
+}
+
 /** A guild whose audit log returns `lookups[i]` on the i-th lookup (then the last one). */
 function guildWith(...lookups: FakeEntry[][]) {
-  let lookup = 0;
-  // Each lookup reads kicks and bans; the ban request closes it.
+  let reads = 0;
   const fetchAuditLogs = vi.fn(async ({ type }: { type: AuditLogEvent }) => {
-    const entries = lookups[Math.min(lookup, lookups.length - 1)].filter((e) => e.action === type);
-    if (type === AuditLogEvent.MemberBanAdd) lookup++;
+    const lookup = Math.min(Math.floor(reads++ / READS.length), lookups.length - 1);
+    const entries = lookups[lookup].filter((e) => e.action === type);
     return { entries: new Map(entries.map((e, i) => [String(i), e])) };
   });
   return { client: { user: { id: 'bot' } }, fetchAuditLogs } as any;
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('findDeparture', () => {
   it('finds a member who left when no kick or ban names them', async () => {
     const guild = guildWith([entry(AuditLogEvent.MemberKick, { targetId: 'someone-else' })]);
     expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({ kind: 'left' });
     // It looked on every attempt before deciding.
-    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(6);
+    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(3 * READS.length);
   });
 
   it('finds a kick, with who did it and why', async () => {
@@ -84,7 +99,39 @@ describe('findDeparture', () => {
     const kick = entry(AuditLogEvent.MemberKick);
     const guild = guildWith([], [kick]);
     expect((await findDeparture(guild, 'u1', NO_WAIT)).kind).toBe('kicked');
-    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(4);
+    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(2 * READS.length);
+  });
+
+  it('matches entries to when the member left, not to when a slow lookup returns', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const kick = entry(AuditLogEvent.MemberKick);
+    const guild = guildWith([kick]);
+    // Lookups that wait their turn behind others, as in a mass prune.
+    guild.fetchAuditLogs.mockImplementation(async ({ type }: { type: AuditLogEvent }) => {
+      vi.setSystemTime(Date.now() + 20_000);
+      const entries = type === AuditLogEvent.MemberKick ? [kick] : [];
+      return { entries: new Map(entries.map((e, i) => [String(i), e])) };
+    });
+    expect((await findDeparture(guild, 'u1', NO_WAIT)).kind).toBe('kicked');
+  });
+
+  it('finds a member removed by a prune, which names nobody', async () => {
+    const pruneEntry = prune();
+    expect(await findDeparture(guildWith([pruneEntry]), 'u1', NO_WAIT)).toEqual({
+      kind: 'pruned',
+      executor: pruneEntry.executor,
+      days: 7,
+    });
+  });
+
+  it('prefers a kick or ban of the member to a prune at the same time', async () => {
+    const guild = guildWith([prune(), entry(AuditLogEvent.MemberBanAdd)]);
+    expect((await findDeparture(guild, 'u1', NO_WAIT)).kind).toBe('banned');
+  });
+
+  it('ignores an old prune', async () => {
+    const old = prune({ createdTimestamp: Date.now() - 60_000 });
+    expect(await findDeparture(guildWith([old]), 'u1', NO_WAIT)).toEqual({ kind: 'left' });
   });
 
   it('reports an audit log it cannot read', async () => {

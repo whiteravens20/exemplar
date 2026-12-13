@@ -401,6 +401,9 @@
     "kickedReason": "Wyrzucenie przez: {{moderator}}. Powód: {{reason}}",
     "banned": "Ban nałożony przez: {{moderator}}.",
     "bannedReason": "Ban nałożony przez: {{moderator}}. Powód: {{reason}}",
+    "pruned_one": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dnia.",
+    "pruned_few": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dni.",
+    "pruned_many": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dni.",
     "unknownModerator": "nieznany moderator",
     "unknown": "Nie udało się ustalić, czy było to wyjście, czy usunięcie z serwera: {{error}}",
     "noRoles": "brak",
@@ -553,6 +556,7 @@
       "forget": "automatyczne usunięcie powiązania",
       "flush": "wyczyszczenie danych",
       "left": "wyjście",
+      "prune": "usunięcie nieaktywnych",
       "unknown": "nieznana"
     },
     "callback": {
