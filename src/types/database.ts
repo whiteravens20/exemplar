@@ -125,7 +125,9 @@ export type ModerationEventType =
   | 'reaction_role'
   // The bot's data cleared with /flushdb.
   | 'data_flush'
-  // A member left, on their own or removed by someone other than the bot.
+  // A member joined the server, or left it, on their own or removed by
+  // someone other than the bot.
+  | 'member_join'
   | 'member_leave'
   // Done in Discord itself, read from the audit log. Timeouts, bans, unbans,
   // deletes and role changes reuse the types above, with `source: 'discord'`

@@ -409,6 +409,13 @@
     "noRoles": "brak",
     "notKnown": "nieznana"
   },
+  "memberJoin": {
+    "title": "Członek dołączył do serwera",
+    "fields": {
+      "created": "Konto utworzone"
+    },
+    "created": "Konto utworzone {{date, datetime}}"
+  },
   "staffLog": {
     "footer": "Wykonane w Discordzie, nie przez tego bota",
     "unknownActor": "nieznany",
@@ -565,6 +572,7 @@
       "reaction_role": "konfiguracja ról za reakcje",
       "data_flush": "wyczyszczenie danych",
       "member_leave": "odejście z serwera",
+      "member_join": "dołączenie do serwera",
       "nickname": "zmiana pseudonimu",
       "prune": "usunięcie nieaktywnych",
       "automod": "AutoMod",
@@ -597,6 +605,7 @@
       "forget": "automatyczne usunięcie powiązania",
       "flush": "wyczyszczenie danych",
       "left": "wyjście",
+      "join": "dołączenie",
       "prune": "usunięcie nieaktywnych",
       "nickname": "zmiana pseudonimu",
       "bulk_delete": "masowe usunięcie",

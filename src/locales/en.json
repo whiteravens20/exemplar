@@ -394,6 +394,13 @@
     "noRoles": "none",
     "notKnown": "unknown"
   },
+  "memberJoin": {
+    "title": "Member joined the server",
+    "fields": {
+      "created": "Account created"
+    },
+    "created": "Account created on {{date, datetime}}"
+  },
   "staffLog": {
     "footer": "Done in Discord, not by this bot",
     "unknownActor": "unknown",
@@ -545,6 +552,7 @@
       "reaction_role": "reaction role setup",
       "data_flush": "data cleared",
       "member_leave": "member left",
+      "member_join": "member joined",
       "nickname": "nickname changed",
       "prune": "members pruned",
       "automod": "AutoMod",
@@ -577,6 +585,7 @@
       "forget": "binding removed automatically",
       "flush": "data cleared",
       "left": "left",
+      "join": "joined",
       "prune": "prune",
       "nickname": "nickname",
       "bulk_delete": "bulk delete",

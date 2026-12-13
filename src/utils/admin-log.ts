@@ -375,6 +375,33 @@ function departureText(departure: Exclude<Departure, { kind: 'byBot' }>): string
   }
 }
 
+/** A member joined the server; how old their account is helps to spot a raid. */
+export async function logMemberJoin(member: GuildMember): Promise<void> {
+  const created = member.user.createdTimestamp;
+  await write({
+    guild: member.guild,
+    eventType: 'member_join',
+    severity: 'info',
+    actorType: 'human',
+    actor: member.user,
+    target: member.user,
+    action: 'join',
+    reason: t('memberJoin.created', { date: new Date(created) }),
+    metadata: { accountCreatedAt: new Date(created).toISOString(), bot: member.user.bot },
+    embed: new EmbedBuilder()
+      .setColor(COLOR.grant)
+      .setTitle(`📥 ${t('memberJoin.title')}`)
+      .addFields(
+        { name: t('moderation.fields.user'), value: userValue(member.user), inline: true },
+        {
+          name: t('memberJoin.fields.created'),
+          value: `<t:${Math.floor(created / 1000)}:R>`,
+          inline: true,
+        }
+      ),
+  });
+}
+
 /**
  * A member left the server, on their own or removed by someone other than the
  * bot (the bot logs its own kicks and bans as moderation).

@@ -13,6 +13,7 @@ import {
   logBindingChange,
   logBindingsForgotten,
   logDatabaseFlush,
+  logMemberJoin,
   logMemberLeave,
   logReactionRole,
   logReactionRoleFailure,
@@ -254,6 +255,31 @@ describe('a cleared database in the admin log', () => {
     );
     expect(sent().title).toBe(`🧹 ${t('commands.flushdb.logTitle')}`);
     expect(sent().fields[t('commands.flushdb.logDeletedField')]).toBe(reason);
+  });
+});
+
+describe('a member joining in the admin log', () => {
+  it('records who joined and how old their account is', async () => {
+    const { guild, member, sent } = setup();
+    const created = Date.UTC(2026, 11, 1, 12, 0, 0);
+    member.guild = guild;
+    member.user = { ...member.user, bot: false, createdTimestamp: created };
+    await logMemberJoin(member);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'member_join',
+        severity: 'info',
+        actorType: 'human',
+        actorId: 'u1',
+        targetUserId: 'u1',
+        action: 'join',
+        reason: t('memberJoin.created', { date: new Date(created) }),
+        metadata: { accountCreatedAt: '2026-12-01T12:00:00.000Z', bot: false },
+      })
+    );
+    expect(sent().title).toBe(`📥 ${t('memberJoin.title')}`);
+    expect(sent().fields[t('moderation.fields.user')]).toBe('member (u1)');
+    expect(sent().fields[t('memberJoin.fields.created')]).toBe(`<t:${created / 1000}:R>`);
   });
 });
 

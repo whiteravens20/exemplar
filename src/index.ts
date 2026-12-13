@@ -28,6 +28,7 @@ import messageDeleteEvent from './events/messageDelete.js';
 import messageReactionAddEvent from './events/messageReactionAdd.js';
 import messageReactionRemoveEvent from './events/messageReactionRemove.js';
 import guildRoleDeleteEvent from './events/guildRoleDelete.js';
+import guildMemberAddEvent from './events/guildMemberAdd.js';
 import guildMemberRemoveEvent from './events/guildMemberRemove.js';
 import guildAuditLogEntryCreateEvent from './events/guildAuditLogEntryCreate.js';
 
@@ -115,6 +116,7 @@ const events = [
   messageReactionAddEvent,
   messageReactionRemoveEvent,
   guildRoleDeleteEvent,
+  guildMemberAddEvent,
   guildMemberRemoveEvent,
   guildAuditLogEntryCreateEvent,
 ];
