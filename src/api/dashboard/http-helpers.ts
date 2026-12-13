@@ -108,23 +108,32 @@ export function isSnowflake(value: unknown): value is string {
   return typeof value === 'string' && SNOWFLAKE.test(value);
 }
 
-const EVENT_TYPES = new Set<ModerationEventType>([
-  'warn',
-  'ban',
-  'kick',
-  'mute',
-  'unmute',
-  'unban',
-  'delete',
-  'ai_flag',
-  'role_grant',
-  'role_revoke',
-  'role_failed',
-  'reaction_role',
-  'data_flush',
-  'member_leave',
-  'feedback',
-]);
+// A key per type, so that the compiler names a type left out of the filter.
+const EVENT_TYPE_KEYS: Record<ModerationEventType, true> = {
+  warn: true,
+  ban: true,
+  kick: true,
+  mute: true,
+  unmute: true,
+  unban: true,
+  delete: true,
+  ai_flag: true,
+  role_grant: true,
+  role_revoke: true,
+  role_failed: true,
+  reaction_role: true,
+  data_flush: true,
+  member_join: true,
+  member_leave: true,
+  nickname: true,
+  prune: true,
+  automod: true,
+  feedback: true,
+};
+/** Every event type the log filter accepts. */
+export const EVENT_TYPES: ReadonlySet<ModerationEventType> = new Set(
+  Object.keys(EVENT_TYPE_KEYS) as ModerationEventType[]
+);
 const SEVERITIES = new Set<ModerationSeverity>([
   'info',
   'low',
