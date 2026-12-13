@@ -2,6 +2,7 @@ import {
   ChannelType,
   EmbedBuilder,
   escapeMarkdown,
+  PermissionFlagsBits,
   type Guild,
   type GuildMember,
   type PartialGuildMember,
@@ -131,6 +132,44 @@ async function postToModLog(guild: Guild, embed: EmbedBuilder, what: string): Pr
       error: (error as Error).message,
       entry: what,
     });
+  }
+}
+
+/**
+ * Say at startup what would keep entries out of the mod-log channel, or keep
+ * the audit log from the bot, instead of losing them without a word.
+ */
+export async function checkStaffLogSetup(guild: Guild): Promise<void> {
+  const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+  if (me && !me.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+    logger.warn(
+      'Staff log: the bot lacks View Audit Log. Departures cannot tell a kick, ban or prune from leaving, and what staff do in Discord is not logged'
+    );
+  }
+  const channelId = configManager.config.moderation.modLogChannelId;
+  if (!channelId) return;
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel) {
+    logger.warn(
+      'Staff log: MOD_LOG_CHANNEL_ID is not a channel of the server; entries go to the dashboard only',
+      { channelId }
+    );
+    return;
+  }
+  if (channel.type !== ChannelType.GuildText) {
+    logger.warn(
+      'Staff log: MOD_LOG_CHANNEL_ID is not a text channel; entries go to the dashboard only',
+      { channelId, type: channel.type }
+    );
+    return;
+  }
+  const missing = me
+    ? channel
+        .permissionsFor(me)
+        .missing([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])
+    : [];
+  if (missing.length > 0) {
+    logger.warn('Staff log: the bot cannot post to the mod-log channel', { channelId, missing });
   }
 }
 

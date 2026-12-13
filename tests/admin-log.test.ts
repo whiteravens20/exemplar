@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ChannelType } from 'discord.js';
+import { ChannelType, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 
 vi.mock('../src/db/repositories/moderation-log-repository.js', () => ({
   default: { record: vi.fn(async () => true) },
@@ -10,6 +10,7 @@ vi.mock('../src/utils/logger.js', () => ({
 }));
 
 import {
+  checkStaffLogSetup,
   logBindingChange,
   logBindingsForgotten,
   logDatabaseFlush,
@@ -634,5 +635,66 @@ describe('what staff, other bots and AutoMod do in Discord, in the admin log', (
         expect(f.value.length, f.name).toBeLessThanOrEqual(1024);
       }
     }
+  });
+});
+
+describe('the startup check of the staff log', () => {
+  const ALL = [
+    PermissionFlagsBits.ViewAuditLog,
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.SendMessages,
+  ];
+  /** A server where the bot holds `server` and, in the mod-log channel, `channel`. */
+  function server({
+    server = ALL,
+    channel = ALL,
+    type = ChannelType.GuildText,
+  }: { server?: bigint[]; channel?: bigint[]; type?: ChannelType } = {}) {
+    const me = { permissions: new PermissionsBitField(server) };
+    const modLog = { type, permissionsFor: () => new PermissionsBitField(channel) };
+    return {
+      members: { me, fetchMe: vi.fn() },
+      channels: { cache: new Map([[MOD_LOG, modLog]]) },
+    } as any;
+  }
+  const warnings = () => vi.mocked(logger.warn).mock.calls.map((call) => call[0]);
+
+  it('is silent when the bot can read the audit log and post to the channel', async () => {
+    await checkStaffLogSetup(server());
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('warns when the bot lacks View Audit Log', async () => {
+    await checkStaffLogSetup(server({ server: ALL.slice(1) }));
+    expect(warnings()).toEqual([expect.stringContaining('View Audit Log')]);
+  });
+
+  it('warns about a channel that is missing or not a text channel', async () => {
+    configManager.config.moderation.modLogChannelId = '404';
+    await checkStaffLogSetup(server());
+    expect(logger.warn).toHaveBeenLastCalledWith(expect.stringContaining('not a channel'), {
+      channelId: '404',
+    });
+
+    configManager.config.moderation.modLogChannelId = MOD_LOG;
+    await checkStaffLogSetup(server({ type: ChannelType.GuildAnnouncement }));
+    expect(logger.warn).toHaveBeenLastCalledWith(expect.stringContaining('not a text channel'), {
+      channelId: MOD_LOG,
+      type: ChannelType.GuildAnnouncement,
+    });
+  });
+
+  it('names the permissions the bot lacks in the channel', async () => {
+    await checkStaffLogSetup(server({ channel: [PermissionFlagsBits.ViewChannel] }));
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('cannot post'), {
+      channelId: MOD_LOG,
+      missing: ['SendMessages'],
+    });
+  });
+
+  it('checks no channel when none is set', async () => {
+    configManager.config.moderation.modLogChannelId = undefined;
+    await checkStaffLogSetup(server({ type: ChannelType.GuildVoice }));
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });
