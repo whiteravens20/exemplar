@@ -7,6 +7,7 @@ const NO_WAIT = [0, 0, 0];
 const READS = [AuditLogEvent.MemberKick, AuditLogEvent.MemberBanAdd, AuditLogEvent.MemberPrune];
 
 interface FakeEntry {
+  id: string;
   action: AuditLogEvent;
   targetId: string | null;
   executorId: string;
@@ -16,14 +17,18 @@ interface FakeEntry {
   createdTimestamp: number;
 }
 
+let made = 0;
 function entry(action: AuditLogEvent, overrides: Partial<FakeEntry> = {}): FakeEntry {
+  const createdTimestamp = overrides.createdTimestamp ?? Date.now() - 1_000;
   return {
+    // Ordered by time like a snowflake, and unique.
+    id: String(BigInt(createdTimestamp) * 1000n + BigInt(made++ % 1000)),
     action,
     targetId: 'u1',
     executorId: 'mod',
     executor: { id: 'mod', tag: 'moderator' },
     reason: null,
-    createdTimestamp: Date.now() - 1_000,
+    createdTimestamp,
     ...overrides,
   };
 }
@@ -37,15 +42,45 @@ function prune(overrides: Partial<FakeEntry> = {}): FakeEntry {
   });
 }
 
-/** A guild whose audit log returns `lookups[i]` on the i-th lookup (then the last one). */
+/**
+ * A guild whose audit log holds `lookups[i]` on the i-th attempt (then the
+ * last one), read like Discord's: newest first, at most `limit` entries (50
+ * when not given), only those older than `before`.
+ */
 function guildWith(...lookups: FakeEntry[][]) {
-  let reads = 0;
-  const fetchAuditLogs = vi.fn(async ({ type }: { type: AuditLogEvent }) => {
-    const lookup = Math.min(Math.floor(reads++ / READS.length), lookups.length - 1);
-    const entries = lookups[lookup].filter((e) => e.action === type);
-    return { entries: new Map(entries.map((e, i) => [String(i), e])) };
-  });
+  let attempt = -1;
+  const fetchAuditLogs = vi.fn(
+    async ({ type, limit = 50, before }: { type: AuditLogEvent; limit?: number; before?: string }) => {
+      // Every attempt reads the first page of kicks first.
+      if (type === AuditLogEvent.MemberKick && before === undefined) attempt++;
+      const entries = lookups[Math.min(attempt, lookups.length - 1)]
+        .filter((e) => e.action === type && (before === undefined || BigInt(e.id) < BigInt(before)))
+        .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1))
+        .slice(0, limit);
+      return { entries: new Map(entries.map((e) => [e.id, e])) };
+    }
+  );
   return { client: { user: { id: 'bot' } }, fetchAuditLogs } as any;
+}
+
+/**
+ * `count` entries of `action` by `executorId` on other members, from `at` on:
+ * by default all newer than the member's own.
+ */
+function burst(
+  action: AuditLogEvent,
+  count: number,
+  executorId = 'mod',
+  at = Date.now() - 900
+): FakeEntry[] {
+  return Array.from({ length: count }, (_, i) =>
+    entry(action, {
+      targetId: `other-${i}`,
+      executorId,
+      executor: { id: executorId, tag: executorId === 'bot' ? 'the bot' : 'moderator' },
+      createdTimestamp: at + (i % 800),
+    })
+  );
 }
 
 afterEach(() => {
@@ -145,6 +180,65 @@ describe('findDeparture', () => {
       kind: 'unknown',
       error: 'Missing Permissions',
     });
+  });
+});
+
+describe('findDeparture in a burst of kicks or bans', () => {
+  it('finds a ban that newer bans of a mass ban push down the log', async () => {
+    const ban = entry(AuditLogEvent.MemberBanAdd, { reason: 'raid' });
+    const guild = guildWith([ban, ...burst(AuditLogEvent.MemberBanAdd, 10)]);
+    expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({
+      kind: 'banned',
+      executor: ban.executor,
+      reason: 'raid',
+    });
+  });
+
+  it('finds a kick that newer kicks push down the log', async () => {
+    const kick = entry(AuditLogEvent.MemberKick, { reason: 'spam' });
+    const guild = guildWith([kick, ...burst(AuditLogEvent.MemberKick, 10)]);
+    expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({
+      kind: 'kicked',
+      executor: kick.executor,
+      reason: 'spam',
+    });
+  });
+
+  it('recognises its own ban among its own newer bans', async () => {
+    const ban = entry(AuditLogEvent.MemberBanAdd, { executorId: 'bot' });
+    const guild = guildWith([ban, ...burst(AuditLogEvent.MemberBanAdd, 10, 'bot')]);
+    expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({ kind: 'byBot' });
+  });
+
+  it('reads back page by page when the window holds more than one page', async () => {
+    const ban = entry(AuditLogEvent.MemberBanAdd);
+    const guild = guildWith([ban, ...burst(AuditLogEvent.MemberBanAdd, 250)]);
+    expect((await findDeparture(guild, 'u1', NO_WAIT)).kind).toBe('banned');
+    const banReads = guild.fetchAuditLogs.mock.calls.filter(
+      ([options]: any[]) => options.type === AuditLogEvent.MemberBanAdd
+    );
+    expect(banReads.map(([options]: any[]) => options.limit)).toEqual([100, 100, 100]);
+    expect(banReads[0][0].before).toBeUndefined();
+    expect(banReads[1][0].before).toBeDefined();
+  });
+
+  it('reads no further back than the match window', async () => {
+    const guild = guildWith(burst(AuditLogEvent.MemberBanAdd, 150, 'mod', Date.now() - 60_000));
+    expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({ kind: 'left' });
+    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(3 * READS.length);
+  });
+
+  it('stops reading when a page does not move on', async () => {
+    const page = burst(AuditLogEvent.MemberBanAdd, 100);
+    const guild = guildWith([]);
+    // A log that ignores `before` and returns the same full page every time.
+    guild.fetchAuditLogs.mockImplementation(async ({ type }: { type: AuditLogEvent }) => {
+      const entries = type === AuditLogEvent.MemberBanAdd ? page : [];
+      return { entries: new Map(entries.map((e) => [e.id, e])) };
+    });
+    expect(await findDeparture(guild, 'u1', NO_WAIT)).toEqual({ kind: 'left' });
+    // Per attempt: one read of kicks and prunes, two of bans.
+    expect(guild.fetchAuditLogs).toHaveBeenCalledTimes(3 * 4);
   });
 });
 

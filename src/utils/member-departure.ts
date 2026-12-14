@@ -21,8 +21,34 @@ export type Departure =
 export const MATCH_WINDOW_MS = 15_000;
 /** The audit-log entry can trail the gateway event: look again after these pauses. */
 const LOOKUP_DELAYS_MS = [0, 1_000, 2_000];
+/** The most entries Discord returns from one read of the audit log. */
+const AUDIT_PAGE = 100;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Every kick or ban from `since` on. One read returns a page at most, and a
+ * mass ban (up to 200 members at once) or a burst of kicks puts more in the
+ * window: read back page by page until a page reaches past its start.
+ */
+async function removalsSince(
+  guild: Guild,
+  type: AuditLogEvent.MemberKick | AuditLogEvent.MemberBanAdd,
+  since: number
+): Promise<GuildAuditLogsEntry[]> {
+  const found: GuildAuditLogsEntry[] = [];
+  let before: string | undefined;
+  for (;;) {
+    const log = await guild.fetchAuditLogs({ type, limit: AUDIT_PAGE, before });
+    const page: GuildAuditLogsEntry[] = [...log.entries.values()];
+    found.push(...page);
+    if (page.length < AUDIT_PAGE) return found;
+    const oldest = page.reduce((a, b) => (BigInt(a.id) < BigInt(b.id) ? a : b));
+    // A page that did not move on would be read again forever.
+    if (oldest.createdTimestamp < since || oldest.id === before) return found;
+    before = oldest.id;
+  }
+}
 
 /**
  * Tell a member who left on their own from one who was kicked, banned or
@@ -48,12 +74,13 @@ export async function findDeparture(
     let removals: GuildAuditLogsEntry[];
     let prunes: GuildAuditLogsEntry[];
     try {
+      const since = leftAt - MATCH_WINDOW_MS;
       const [kicks, bans, pruneLog] = await Promise.all([
-        guild.fetchAuditLogs({ type: AuditLogEvent.MemberKick, limit: 5 }),
-        guild.fetchAuditLogs({ type: AuditLogEvent.MemberBanAdd, limit: 5 }),
+        removalsSince(guild, AuditLogEvent.MemberKick, since),
+        removalsSince(guild, AuditLogEvent.MemberBanAdd, since),
         guild.fetchAuditLogs({ type: AuditLogEvent.MemberPrune, limit: 1 }),
       ]);
-      removals = [...kicks.entries.values(), ...bans.entries.values()];
+      removals = [...kicks, ...bans];
       prunes = [...pruneLog.entries.values()];
     } catch (error) {
       return { kind: 'unknown', error: (error as Error).message };
