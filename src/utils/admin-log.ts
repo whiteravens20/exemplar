@@ -419,6 +419,11 @@ function departureText(departure: Exclude<Departure, { kind: 'byBot' }>): string
   }
 }
 
+/** Who acted, as the dashboard sorts it: another bot or an integration is the system. */
+function actorTypeOf(user: { bot?: boolean | null } | null): ModerationActorType {
+  return user?.bot ? 'system' : 'human';
+}
+
 /** A member joined the server; how old their account is helps to spot a raid. */
 export async function logMemberJoin(member: GuildMember): Promise<void> {
   const created = member.user.createdTimestamp;
@@ -426,7 +431,7 @@ export async function logMemberJoin(member: GuildMember): Promise<void> {
     guild: member.guild,
     eventType: 'member_join',
     severity: 'info',
-    actorType: 'human',
+    actorType: actorTypeOf(member.user),
     actor: member.user,
     target: member.user,
     action: 'join',
@@ -463,12 +468,13 @@ export async function logMemberLeave(
     ? null
     : [...member.roles.cache.values()].filter((role) => role.id !== guild.id);
   const joinedAt = member.joinedTimestamp;
+  const actor = removed ? departure.executor : departure.kind === 'left' ? member.user : null;
   await write({
     guild,
     eventType: 'member_leave',
     severity: removed ? 'medium' : departure.kind === 'left' ? 'info' : 'low',
-    actorType: departure.kind === 'unknown' ? 'system' : 'human',
-    actor: removed ? departure.executor : departure.kind === 'left' ? member.user : null,
+    actorType: departure.kind === 'unknown' ? 'system' : actorTypeOf(actor),
+    actor,
     actorLabel: removed && !departure.executor ? t('memberLeave.unknownModerator') : undefined,
     target: member.user,
     action: { left: 'left', kicked: 'kick', banned: 'ban', pruned: 'prune', unknown: 'unknown' }[
@@ -551,7 +557,7 @@ export async function logStaffAction(
   const automod = action.kind === 'automod';
   const base = {
     guild,
-    actorType: (automod || executor?.bot ? 'system' : 'human') as ModerationActorType,
+    actorType: automod ? 'system' : actorTypeOf(executor),
     actor: automod ? null : executor,
     actorLabel: automod
       ? t('staffLog.automod.actor')

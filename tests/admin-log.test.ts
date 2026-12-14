@@ -282,6 +282,21 @@ describe('a member joining in the admin log', () => {
     expect(sent().fields[t('moderation.fields.user')]).toBe('member (u1)');
     expect(sent().fields[t('memberJoin.fields.created')]).toBe(`<t:${created / 1000}:R>`);
   });
+
+  it('records a bot that joins as the system', async () => {
+    const { guild, member } = setup();
+    member.guild = guild;
+    member.user = { ...member.user, bot: true, createdTimestamp: Date.UTC(2026, 11, 1) };
+    await logMemberJoin(member);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'member_join',
+        actorType: 'system',
+        actorId: 'u1',
+        metadata: expect.objectContaining({ bot: true }),
+      })
+    );
+  });
 });
 
 describe('a departure in the admin log', () => {
@@ -332,6 +347,21 @@ describe('a departure in the admin log', () => {
         actorLabel: t('memberLeave.unknownModerator'),
         reason: banned,
       })
+    );
+  });
+
+  it('records a kick or ban by another bot, and a bot that leaves, as the system', async () => {
+    const { guild, member } = setup();
+    const helper: any = { id: 'b1', tag: 'Helper#0001', bot: true };
+    await logMemberLeave(guild, member, { kind: 'banned', executor: helper, reason: 'raid' });
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: 'ban', actorType: 'system', actorId: 'b1' })
+    );
+
+    member.user = { ...member.user, bot: true };
+    await logMemberLeave(guild, member, { kind: 'left' });
+    expect(record).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: 'left', actorType: 'system', actorId: 'u1' })
     );
   });
 
