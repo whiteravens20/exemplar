@@ -163,10 +163,15 @@ export async function checkStaffLogSetup(guild: Guild): Promise<void> {
     );
     return;
   }
+  // Every entry is an embed, and Discord refuses one without Embed Links.
   const missing = me
     ? channel
         .permissionsFor(me)
-        .missing([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])
+        .missing([
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.EmbedLinks,
+        ])
     : [];
   if (missing.length > 0) {
     logger.warn('Staff log: the bot cannot post to the mod-log channel', { channelId, missing });

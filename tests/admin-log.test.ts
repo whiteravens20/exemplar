@@ -643,6 +643,7 @@ describe('the startup check of the staff log', () => {
     PermissionFlagsBits.ViewAuditLog,
     PermissionFlagsBits.ViewChannel,
     PermissionFlagsBits.SendMessages,
+    PermissionFlagsBits.EmbedLinks,
   ];
   /** A server where the bot holds `server` and, in the mod-log channel, `channel`. */
   function server({
@@ -688,7 +689,17 @@ describe('the startup check of the staff log', () => {
     await checkStaffLogSetup(server({ channel: [PermissionFlagsBits.ViewChannel] }));
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('cannot post'), {
       channelId: MOD_LOG,
-      missing: ['SendMessages'],
+      missing: ['SendMessages', 'EmbedLinks'],
+    });
+  });
+
+  it('warns when the bot may post in the channel but not embed links', async () => {
+    await checkStaffLogSetup(
+      server({ channel: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] })
+    );
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('cannot post'), {
+      channelId: MOD_LOG,
+      missing: ['EmbedLinks'],
     });
   });
 
