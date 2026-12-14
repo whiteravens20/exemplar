@@ -26,7 +26,7 @@ What the bot does itself is logged once, when it acts, and not again from the au
 
 ## What it needs
 
-- **`MOD_LOG_CHANNEL_ID`**: a text channel of the server in `DISCORD_SERVER_ID` in which the bot may view the channel and send messages. An announcement channel, a thread or a forum is not used. Without the variable the entries go to the dashboard only.
+- **`MOD_LOG_CHANNEL_ID`**: a text channel of the server in `DISCORD_SERVER_ID` in which the bot holds View Channel, Send Messages and Embed Links. Every entry is an embed, and Discord refuses it without Embed Links. An announcement channel, a thread or a forum is not used. Without the variable the entries go to the dashboard only.
 - **View Audit Log** on the server. Discord sends new audit-log entries only to a bot that holds it. Without it, nothing done in Discord itself is logged, and a departure says it could not tell why the member left.
 
 At startup the bot checks both and writes a warning starting with `Staff log:` to its log for each one that is missing.

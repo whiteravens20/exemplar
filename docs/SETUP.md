@@ -19,9 +19,10 @@ This page goes through the Discord application, n8n and the environment. [QUICKS
    | Permission                                                      | What for                                                                            |
    | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
    | Send Messages, Read Message History, Read Messages/View Channels | Replies in channels, the mod-log channel, the messages of reaction-role bindings   |
+   | Embed Links                                                     | The entries in the mod-log channel, which are embeds                                |
    | Add Reactions                                                   | Adding a binding's emoji to its message ([REACTION_ROLES.md](REACTION_ROLES.md))    |
    | Manage Roles                                                    | Granting and removing reaction roles                                                |
-   | View Audit Log                                                  | Why members leave, and what staff do in Discord ([STAFF_LOG.md](STAFF_LOG.md))     |
+   | View Audit Log                                                  | Why members leave, and what staff do in Discord ([STAFF_LOG.md](STAFF_LOG.md))      |
    | Kick Members, Ban Members, Timeout Members                      | The moderation commands and the warning escalation                                  |
    | Manage Messages                                                 | Only for AI moderation, to delete messages ([AI_MODERATION.md](AI_MODERATION.md))   |
 
