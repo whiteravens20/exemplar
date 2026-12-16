@@ -142,6 +142,7 @@ PostgreSQL holds the conversation history for 24 hours, the warnings (each activ
 | [docs/N8N_INTEGRATION.md](docs/N8N_INTEGRATION.md)        | What the bot sends to n8n and expects back, and the bundled assistant workflow      |
 | [docs/AI_MODERATION.md](docs/AI_MODERATION.md)            | The moderation workflow, its settings, and rolling it out in shadow mode first      |
 | [docs/REACTION_ROLES.md](docs/REACTION_ROLES.md)          | Binding a message and an emoji to a role or a command                               |
+| [docs/STAFF_LOG.md](docs/STAFF_LOG.md)                    | What the mod-log channel and the dashboard get, and what it needs                   |
 | [docs/WELCOME_DM.md](docs/WELCOME_DM.md)                  | The DM a member gets when they join, and who gets it when                           |
 | [docs/DASHBOARD.md](docs/DASHBOARD.md)                    | The read-only logging dashboard and its Discord sign-in                             |
 | [docs/I18N.md](docs/I18N.md)                              | The bot's language, and adding or correcting a translation                          |
