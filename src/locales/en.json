@@ -401,6 +401,10 @@
     },
     "created": "Account created on {{date, datetime}}"
   },
+  "welcomeDm": {
+    "title": "👋 Welcome to {{server}}",
+    "footer": "Automated message"
+  },
   "staffLog": {
     "footer": "Done in Discord, not by this bot",
     "unknownActor": "unknown",
