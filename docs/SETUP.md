@@ -90,6 +90,7 @@ Most installations set these as well:
 | `BOT_LANGUAGE`         | The language the bot writes to Discord in: `en` (the default) or `pl`; see [I18N.md](I18N.md)                                 |
 | `MOD_LOG_CHANNEL_ID`   | A text channel for the staff log; what it gets is in [STAFF_LOG.md](STAFF_LOG.md)                                             |
 | `RULES_TEXT`           | What `/rules` shows                                                                                                           |
+| `WELCOME_DM_TEXT`      | The DM for members who join for the first time, in double quotes; see [WELCOME_DM.md](WELCOME_DM.md)                          |
 
 Everything else, from AI moderation and the dashboard to the reply texts and the database connection, is described next to its variable in [`.env.example`](../.env.example).
 
