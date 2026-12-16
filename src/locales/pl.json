@@ -401,10 +401,58 @@
     "kickedReason": "Wyrzucenie przez: {{moderator}}. Powód: {{reason}}",
     "banned": "Ban nałożony przez: {{moderator}}.",
     "bannedReason": "Ban nałożony przez: {{moderator}}. Powód: {{reason}}",
+    "pruned_one": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dnia.",
+    "pruned_few": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dni.",
+    "pruned_many": "Usunięcie przez: {{moderator}} za brak aktywności od co najmniej {{count}} dni.",
     "unknownModerator": "nieznany moderator",
     "unknown": "Nie udało się ustalić, czy było to wyjście, czy usunięcie z serwera: {{error}}",
     "noRoles": "brak",
     "notKnown": "nieznana"
+  },
+  "memberJoin": {
+    "title": "Członek dołączył do serwera",
+    "fields": {
+      "created": "Konto utworzone"
+    },
+    "created": "Konto utworzone {{date, datetime}}"
+  },
+  "staffLog": {
+    "footer": "Wykonane w Discordzie, nie przez tego bota",
+    "unknownActor": "nieznany",
+    "withReason": "{{text}}. Powód: {{reason}}",
+    "none": "(brak)",
+    "rolesTitle": "Zmiana ról",
+    "nicknameTitle": "Zmiana pseudonimu",
+    "bulkDeleteTitle": "Masowe usunięcie wiadomości",
+    "pruneTitle": "Usunięcie nieaktywnych członków",
+    "pruneReason_one": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dzień",
+    "pruneReason_few": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dni",
+    "pruneReason_many": "Usunięci członkowie: {{removed}}, nieaktywni przez {{count}} dni",
+    "days_one": "{{count}} dzień",
+    "days_few": "{{count}} dni",
+    "days_many": "{{count}} dni",
+    "messages_one": "{{count}} wiadomość",
+    "messages_few": "{{count}} wiadomości",
+    "messages_many": "{{count}} wiadomości",
+    "fields": {
+      "added": "Nadane role",
+      "removed": "Odebrane role",
+      "before": "Przed",
+      "after": "Po",
+      "membersRemoved": "Usunięci członkowie",
+      "inactiveFor": "Nieaktywni przez",
+      "messages": "Wiadomości",
+      "rule": "Reguła"
+    },
+    "automod": {
+      "actor": "AutoMod",
+      "block": "AutoMod zablokował wiadomość",
+      "flag": "AutoMod oznaczył wiadomość",
+      "timeout": "AutoMod wyciszył członka",
+      "quarantine": "AutoMod objął członka kwarantanną",
+      "rule": "Reguła: {{rule}}",
+      "unknownRule": "nieznana"
+    }
   },
   "dashboard": {
     "title": "Panel moderacji",
@@ -524,6 +572,10 @@
       "reaction_role": "konfiguracja ról za reakcje",
       "data_flush": "wyczyszczenie danych",
       "member_leave": "odejście z serwera",
+      "member_join": "dołączenie do serwera",
+      "nickname": "zmiana pseudonimu",
+      "prune": "usunięcie nieaktywnych",
+      "automod": "AutoMod",
       "feedback": "opinia"
     },
     "severities": {
@@ -553,6 +605,13 @@
       "forget": "automatyczne usunięcie powiązania",
       "flush": "wyczyszczenie danych",
       "left": "wyjście",
+      "join": "dołączenie",
+      "prune": "usunięcie nieaktywnych",
+      "nickname": "zmiana pseudonimu",
+      "bulk_delete": "masowe usunięcie",
+      "block": "zablokowanie wiadomości",
+      "flag": "oznaczenie wiadomości",
+      "quarantine": "kwarantanna",
       "unknown": "nieznana"
     },
     "callback": {

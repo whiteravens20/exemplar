@@ -17,6 +17,7 @@ import DashboardServer from './api/dashboard/server.js';
 import cleanupJob from './jobs/database-cleanup.js';
 import muteReconciliationJob from './jobs/mute-reconciliation.js';
 import reactionRoles from './utils/reaction-role-manager.js';
+import { checkStaffLogSetup } from './utils/admin-log.js';
 import type { SlashCommand } from './types/discord.js';
 
 // Import events
@@ -28,7 +29,9 @@ import messageDeleteEvent from './events/messageDelete.js';
 import messageReactionAddEvent from './events/messageReactionAdd.js';
 import messageReactionRemoveEvent from './events/messageReactionRemove.js';
 import guildRoleDeleteEvent from './events/guildRoleDelete.js';
+import guildMemberAddEvent from './events/guildMemberAdd.js';
 import guildMemberRemoveEvent from './events/guildMemberRemove.js';
+import guildAuditLogEntryCreateEvent from './events/guildAuditLogEntryCreate.js';
 
 // Import slash commands
 import banCommand from './slashcommands/ban.js';
@@ -114,7 +117,9 @@ const events = [
   messageReactionAddEvent,
   messageReactionRemoveEvent,
   guildRoleDeleteEvent,
+  guildMemberAddEvent,
   guildMemberRemoveEvent,
+  guildAuditLogEntryCreateEvent,
 ];
 
 for (const event of events) {
@@ -174,6 +179,9 @@ async function start(): Promise<void> {
     // applied by the escalation ladder before the previous shutdown).
     client.once(Events.ClientReady, () => {
       muteReconciliationJob.start(client);
+
+      const guild = client.guilds.cache.get(configManager.config.discord.serverId);
+      if (guild) void checkStaffLogSetup(guild);
 
       // Reaction roles (issue #24): load the bindings and drop those whose
       // message or role was deleted while the bot was offline.

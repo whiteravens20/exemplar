@@ -19,9 +19,10 @@ This page goes through the Discord application, n8n and the environment. [QUICKS
    | Permission                                                      | What for                                                                            |
    | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
    | Send Messages, Read Message History, Read Messages/View Channels | Replies in channels, the mod-log channel, the messages of reaction-role bindings   |
+   | Embed Links                                                     | The entries in the mod-log channel, which are embeds                                |
    | Add Reactions                                                   | Adding a binding's emoji to its message ([REACTION_ROLES.md](REACTION_ROLES.md))    |
    | Manage Roles                                                    | Granting and removing reaction roles                                                |
-   | View Audit Log                                                  | Telling a member who left the server from one who was kicked or banned             |
+   | View Audit Log                                                  | Why members leave, and what staff do in Discord ([STAFF_LOG.md](STAFF_LOG.md))      |
    | Kick Members, Ban Members, Timeout Members                      | The moderation commands and the warning escalation                                  |
    | Manage Messages                                                 | Only for AI moderation, to delete messages ([AI_MODERATION.md](AI_MODERATION.md))   |
 
@@ -87,7 +88,7 @@ Most installations set these as well:
 | `DB_PASSWORD`          | The database password. The other `DB_*` values default to `localhost`, `5432`, `discord_bot` and `bot_user`                   |
 | `ALLOWED_ROLES_FOR_AI` | Comma-separated IDs of the roles that may use the assistant; empty lets everyone use it                                       |
 | `BOT_LANGUAGE`         | The language the bot writes to Discord in: `en` (the default) or `pl`; see [I18N.md](I18N.md)                                 |
-| `MOD_LOG_CHANNEL_ID`   | The channel of the staff log: moderation, reaction roles, `/flushdb` and members who left                                     |
+| `MOD_LOG_CHANNEL_ID`   | A text channel for the staff log; what it gets is in [STAFF_LOG.md](STAFF_LOG.md)                                             |
 | `RULES_TEXT`           | What `/rules` shows                                                                                                           |
 
 Everything else, from AI moderation and the dashboard to the reply texts and the database connection, is described next to its variable in [`.env.example`](../.env.example).

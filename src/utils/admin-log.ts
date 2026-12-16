@@ -1,6 +1,8 @@
 import {
   ChannelType,
   EmbedBuilder,
+  escapeMarkdown,
+  PermissionFlagsBits,
   type Guild,
   type GuildMember,
   type PartialGuildMember,
@@ -14,6 +16,7 @@ import { t } from './i18n.js';
 import type { BotRoleProblem } from './reaction-roles.js';
 import type { ReactionChange } from './reaction-role-manager.js';
 import type { Departure } from './member-departure.js';
+import type { RoleRef, StaffAction } from './staff-actions.js';
 import type {
   ModerationActorType,
   ModerationEventType,
@@ -24,7 +27,8 @@ import type {
 /**
  * Entries for the server's staff about what happened besides moderation by the
  * bot: roles handed out through reactions, changes to the reaction-role
- * bindings, a cleared database and members who left. Each one goes to the
+ * bindings, a cleared database, members who left, and what staff, other bots
+ * and AutoMod did to members in Discord itself. Each one goes to the
  * dashboard's event log and, when MOD_LOG_CHANNEL_ID is set, to the mod-log
  * channel, as moderation does.
  */
@@ -48,7 +52,21 @@ interface Who {
   tag: string | null;
 }
 
-interface Entry {
+/** Someone an audit-log entry names, looked up for a name. */
+export interface Person extends Who {
+  bot: boolean;
+}
+
+/** Who did what to whom, from one audit-log entry. */
+export interface StaffActionContext {
+  executor: Person | null;
+  target: Person | null;
+  reason: string | null;
+  auditLogEntryId: string;
+}
+
+/** One row of the dashboard's event log. */
+interface Row {
   guild: Guild;
   eventType: ModerationEventType;
   severity: ModerationSeverity;
@@ -56,12 +74,18 @@ interface Entry {
   actor?: Who | null;
   /** Shown when there is no actor, or in place of its tag. */
   actorLabel?: string;
-  target?: User;
+  target?: Who | null;
+  channelId?: string | null;
   action: string;
-  reason: string;
+  reason: string | null;
   metadata: Record<string, unknown>;
+}
+
+interface Entry extends Row {
   embed: EmbedBuilder;
 }
+
+type Field = { name: string; value: string; inline?: boolean };
 
 const COLOR = {
   grant: 0x2ecc71,
@@ -73,21 +97,25 @@ const COLOR = {
   removed: 0xe74c3c,
 };
 
-async function write(entry: Entry): Promise<void> {
-  const actorLabel = entry.actorLabel ?? entry.actor?.tag ?? entry.actor?.id ?? null;
+async function record(row: Row): Promise<void> {
   await moderationLogRepo.record({
-    guildId: entry.guild.id,
-    eventType: entry.eventType,
-    severity: entry.severity,
-    actorType: entry.actorType,
-    actorId: entry.actor?.id ?? null,
-    actorLabel,
-    targetUserId: entry.target?.id ?? null,
-    targetUsername: entry.target?.tag ?? null,
-    action: entry.action,
-    reason: entry.reason,
-    metadata: entry.metadata,
+    guildId: row.guild.id,
+    eventType: row.eventType,
+    severity: row.severity,
+    actorType: row.actorType,
+    actorId: row.actor?.id ?? null,
+    actorLabel: row.actorLabel ?? row.actor?.tag ?? row.actor?.id ?? null,
+    targetUserId: row.target?.id ?? null,
+    targetUsername: row.target?.tag ?? null,
+    channelId: row.channelId ?? null,
+    action: row.action,
+    reason: row.reason,
+    metadata: row.metadata,
   });
+}
+
+async function write(entry: Entry): Promise<void> {
+  await record(entry);
   await postToModLog(entry.guild, entry.embed.setTimestamp(), entry.eventType);
 }
 
@@ -107,19 +135,67 @@ async function postToModLog(guild: Guild, embed: EmbedBuilder, what: string): Pr
   }
 }
 
+/**
+ * Say at startup what would keep entries out of the mod-log channel, or keep
+ * the audit log from the bot, instead of losing them without a word.
+ */
+export async function checkStaffLogSetup(guild: Guild): Promise<void> {
+  const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+  if (me && !me.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+    logger.warn(
+      'Staff log: the bot lacks View Audit Log. Departures cannot tell a kick, ban or prune from leaving, and what staff do in Discord is not logged'
+    );
+  }
+  const channelId = configManager.config.moderation.modLogChannelId;
+  if (!channelId) return;
+  const channel = guild.channels.cache.get(channelId);
+  if (!channel) {
+    logger.warn(
+      'Staff log: MOD_LOG_CHANNEL_ID is not a channel of the server; entries go to the dashboard only',
+      { channelId }
+    );
+    return;
+  }
+  if (channel.type !== ChannelType.GuildText) {
+    logger.warn(
+      'Staff log: MOD_LOG_CHANNEL_ID is not a text channel; entries go to the dashboard only',
+      { channelId, type: channel.type }
+    );
+    return;
+  }
+  // Every entry is an embed, and Discord refuses one without Embed Links.
+  const missing = me
+    ? channel
+        .permissionsFor(me)
+        .missing([
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.EmbedLinks,
+        ])
+    : [];
+  if (missing.length > 0) {
+    logger.warn('Staff log: the bot cannot post to the mod-log channel', { channelId, missing });
+  }
+}
+
 function messageLink(row: ReactionRoleRow): string {
   return `https://discord.com/channels/${row.guild_id}/${row.channel_id}/${row.message_id}`;
 }
 
-/** Role mentions that fit in one embed field, whole ones only. */
-function mentionList(roleIds: string[]): string {
+/** As many whole items as fit in one embed field. */
+function fitField(items: string[]): string {
   let out = '';
-  for (const id of roleIds) {
-    const next = out ? `${out} <@&${id}>` : `<@&${id}>`;
+  for (const item of items) {
+    const next = out ? `${out} ${item}` : item;
     if (next.length > 1020) return `${out} …`;
     out = next;
   }
   return out;
+}
+
+/** Role mentions that fit in one embed field, whole ones only. */
+function mentionList(roleIds: string[]): string {
+  return fitField(roleIds.map((id) => `<@&${id}>`));
 }
 
 function userValue(user: Who): string {
@@ -333,9 +409,46 @@ function departureText(departure: Exclude<Departure, { kind: 'byBot' }>): string
         ? t(`memberLeave.${departure.kind}Reason`, { moderator, reason: departure.reason })
         : t(`memberLeave.${departure.kind}`, { moderator });
     }
+    case 'pruned':
+      return t('memberLeave.pruned', {
+        moderator: departure.executor?.tag ?? t('memberLeave.unknownModerator'),
+        count: departure.days,
+      });
     case 'unknown':
       return t('memberLeave.unknown', { error: departure.error });
   }
+}
+
+/** Who acted, as the dashboard sorts it: another bot or an integration is the system. */
+function actorTypeOf(user: { bot?: boolean | null } | null): ModerationActorType {
+  return user?.bot ? 'system' : 'human';
+}
+
+/** A member joined the server; how old their account is helps to spot a raid. */
+export async function logMemberJoin(member: GuildMember): Promise<void> {
+  const created = member.user.createdTimestamp;
+  await write({
+    guild: member.guild,
+    eventType: 'member_join',
+    severity: 'info',
+    actorType: actorTypeOf(member.user),
+    actor: member.user,
+    target: member.user,
+    action: 'join',
+    reason: t('memberJoin.created', { date: new Date(created) }),
+    metadata: { accountCreatedAt: new Date(created).toISOString(), bot: member.user.bot },
+    embed: new EmbedBuilder()
+      .setColor(COLOR.grant)
+      .setTitle(`📥 ${t('memberJoin.title')}`)
+      .addFields(
+        { name: t('moderation.fields.user'), value: userValue(member.user), inline: true },
+        {
+          name: t('memberJoin.fields.created'),
+          value: `<t:${Math.floor(created / 1000)}:R>`,
+          inline: true,
+        }
+      ),
+  });
 }
 
 /**
@@ -348,21 +461,25 @@ export async function logMemberLeave(
   departure: Exclude<Departure, { kind: 'byBot' }>
 ): Promise<void> {
   const cause = departureText(departure);
-  const removed = departure.kind === 'kicked' || departure.kind === 'banned';
+  const removed =
+    departure.kind === 'kicked' || departure.kind === 'banned' || departure.kind === 'pruned';
   // A member the bot had not cached arrives without join date or roles.
   const roles = member.partial
     ? null
     : [...member.roles.cache.values()].filter((role) => role.id !== guild.id);
   const joinedAt = member.joinedTimestamp;
+  const actor = removed ? departure.executor : departure.kind === 'left' ? member.user : null;
   await write({
     guild,
     eventType: 'member_leave',
     severity: removed ? 'medium' : departure.kind === 'left' ? 'info' : 'low',
-    actorType: departure.kind === 'unknown' ? 'system' : 'human',
-    actor: removed ? departure.executor : departure.kind === 'left' ? member.user : null,
+    actorType: departure.kind === 'unknown' ? 'system' : actorTypeOf(actor),
+    actor,
     actorLabel: removed && !departure.executor ? t('memberLeave.unknownModerator') : undefined,
     target: member.user,
-    action: { left: 'left', kicked: 'kick', banned: 'ban', unknown: 'unknown' }[departure.kind],
+    action: { left: 'left', kicked: 'kick', banned: 'ban', pruned: 'prune', unknown: 'unknown' }[
+      departure.kind
+    ],
     reason: cause,
     metadata: {
       joinedAt: joinedAt ? new Date(joinedAt).toISOString() : null,
@@ -390,4 +507,293 @@ export async function logMemberLeave(
         }
       ),
   });
+}
+
+// ── What staff, other bots and AutoMod do in Discord itself ──────────────────
+
+const STAFF_COLOR = {
+  mute: 0x9b59b6,
+  unmute: 0x2ecc71,
+  nickname: 0x3498db,
+  ban: 0xe74c3c,
+  unban: 0x2ecc71,
+  prune: 0xe74c3c,
+  delete: 0x95a5a6,
+  automod: 0xe67e22,
+};
+
+/** Roles as the mod-log shows them: a mention, or the name of a deleted role. */
+function roleList(guild: Guild, roles: RoleRef[]): string {
+  return fitField(
+    roles.map((role) => (guild.roles.cache.has(role.id) ? `<@&${role.id}>` : `@${role.name}`))
+  );
+}
+
+/** The same as plain text, for the dashboard, which shows a mention as written. */
+function roleNames(roles: RoleRef[]): string {
+  return roles.map((role) => `@${role.name}`).join(', ');
+}
+
+function withReason(text: string, reason: string | null): string {
+  return reason ? t('staffLog.withReason', { text, reason }) : text;
+}
+
+function nickValue(nick: string | null): string {
+  return nick === null ? t('staffLog.none') : escapeMarkdown(nick);
+}
+
+/**
+ * Something staff, another bot, an integration or AutoMod did in Discord
+ * itself, read from the server's audit log. One embed per audit-log entry; a
+ * role change that adds and removes roles at once is a row of each type in the
+ * dashboard.
+ */
+export async function logStaffAction(
+  guild: Guild,
+  action: StaffAction,
+  context: StaffActionContext
+): Promise<void> {
+  const { executor, target, reason } = context;
+  const automod = action.kind === 'automod';
+  const base = {
+    guild,
+    actorType: automod ? 'system' : actorTypeOf(executor),
+    actor: automod ? null : executor,
+    actorLabel: automod
+      ? t('staffLog.automod.actor')
+      : executor
+        ? undefined
+        : t('staffLog.unknownActor'),
+    target,
+  };
+  const metadata = { source: 'discord', auditLogEntryId: context.auditLogEntryId };
+  const who: Field[] = [];
+  if (target) who.push({ name: t('moderation.fields.user'), value: userValue(target), inline: true });
+  if (!automod) {
+    who.push({
+      name: t('moderation.fields.moderator'),
+      value: executor ? userValue(executor) : t('staffLog.unknownActor'),
+      inline: true,
+    });
+  }
+  const reasonField = (fallback?: string): Field[] => {
+    const text = reason ?? fallback;
+    return text ? [{ name: t('moderation.fields.reason'), value: text.slice(0, 1024) }] : [];
+  };
+  const channelField = (id: string | null): Field[] =>
+    id ? [{ name: t('moderation.fields.channel'), value: `<#${id}>`, inline: true }] : [];
+
+  const rows: Row[] = [];
+  const embed = new EmbedBuilder().setFooter({ text: t('staffLog.footer') });
+  switch (action.kind) {
+    case 'roles': {
+      const { added, removed } = action;
+      if (added.length > 0) {
+        rows.push({
+          ...base,
+          eventType: 'role_grant',
+          severity: 'info',
+          action: 'grant',
+          reason: withReason(roleNames(added), reason),
+          metadata: { ...metadata, roles: added },
+        });
+      }
+      if (removed.length > 0) {
+        rows.push({
+          ...base,
+          eventType: 'role_revoke',
+          severity: 'info',
+          action: 'revoke',
+          reason: withReason(roleNames(removed), reason),
+          metadata: { ...metadata, roles: removed },
+        });
+      }
+      const both = added.length > 0 && removed.length > 0;
+      embed
+        .setColor(both ? COLOR.binding : added.length > 0 ? COLOR.grant : COLOR.revoke)
+        .setTitle(`🎭 ${t('staffLog.rolesTitle')}`)
+        .addFields(
+          ...who,
+          ...(added.length > 0
+            ? [{ name: t('staffLog.fields.added'), value: roleList(guild, added) }]
+            : []),
+          ...(removed.length > 0
+            ? [{ name: t('staffLog.fields.removed'), value: roleList(guild, removed) }]
+            : []),
+          ...reasonField()
+        );
+      break;
+    }
+    case 'timeout': {
+      rows.push({
+        ...base,
+        eventType: 'mute',
+        severity: 'medium',
+        action: 'timeout',
+        reason,
+        metadata: { ...metadata, until: action.until },
+      });
+      const until = Date.parse(action.until);
+      embed
+        .setColor(STAFF_COLOR.mute)
+        .setTitle(`🔨 ${t('moderation.mute.logTitle')}`)
+        .addFields(
+          ...who,
+          ...(Number.isNaN(until)
+            ? []
+            : [
+                {
+                  name: t('moderation.fields.expires'),
+                  value: `<t:${Math.floor(until / 1000)}:R>`,
+                  inline: true,
+                },
+              ]),
+          ...reasonField(t('moderation.noReason'))
+        );
+      break;
+    }
+    case 'timeoutLifted':
+      rows.push({ ...base, eventType: 'unmute', severity: 'info', action: 'unmute', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.unmute)
+        .setTitle(`🔨 ${t('moderation.unmute.logTitle')}`)
+        .addFields(...who, ...reasonField());
+      break;
+    case 'nickname': {
+      const change = `${action.before ?? t('staffLog.none')} → ${action.after ?? t('staffLog.none')}`;
+      rows.push({
+        ...base,
+        eventType: 'nickname',
+        severity: 'info',
+        action: 'nickname',
+        reason: withReason(change, reason),
+        metadata: { ...metadata, before: action.before, after: action.after },
+      });
+      embed
+        .setColor(STAFF_COLOR.nickname)
+        .setTitle(`✏️ ${t('staffLog.nicknameTitle')}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.before'), value: nickValue(action.before), inline: true },
+          { name: t('staffLog.fields.after'), value: nickValue(action.after), inline: true },
+          ...reasonField()
+        );
+      break;
+    }
+    case 'ban':
+      rows.push({ ...base, eventType: 'ban', severity: 'high', action: 'ban', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.ban)
+        .setTitle(`🔨 ${t('moderation.ban.logTitle')}`)
+        .addFields(...who, ...reasonField(t('moderation.noReason')));
+      break;
+    case 'unban':
+      rows.push({ ...base, eventType: 'unban', severity: 'info', action: 'unban', reason, metadata });
+      embed
+        .setColor(STAFF_COLOR.unban)
+        .setTitle(`🔨 ${t('moderation.unban.logTitle')}`)
+        .addFields(...who, ...reasonField(t('moderation.noReason')));
+      break;
+    case 'prune':
+      rows.push({
+        ...base,
+        eventType: 'prune',
+        severity: 'medium',
+        action: 'prune',
+        reason: withReason(
+          t('staffLog.pruneReason', { removed: action.removed, count: action.days }),
+          reason
+        ),
+        metadata: { ...metadata, removed: action.removed, days: action.days },
+      });
+      embed
+        .setColor(STAFF_COLOR.prune)
+        .setTitle(`🔨 ${t('staffLog.pruneTitle')}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.membersRemoved'), value: String(action.removed), inline: true },
+          {
+            name: t('staffLog.fields.inactiveFor'),
+            value: t('staffLog.days', { count: action.days }),
+            inline: true,
+          },
+          ...reasonField()
+        );
+      break;
+    case 'messageDelete':
+      rows.push({
+        ...base,
+        eventType: 'delete',
+        severity: 'low',
+        action: 'delete',
+        channelId: action.channelId,
+        reason,
+        metadata: { ...metadata, count: action.count },
+      });
+      embed
+        .setColor(STAFF_COLOR.delete)
+        .setTitle(t('moderation.delete.logTitle'))
+        .addFields(
+          ...who,
+          ...channelField(action.channelId),
+          ...(action.count > 1
+            ? [
+                {
+                  name: t('staffLog.fields.messages'),
+                  value: t('staffLog.messages', { count: action.count }),
+                  inline: true,
+                },
+              ]
+            : []),
+          ...reasonField()
+        );
+      break;
+    case 'bulkDelete': {
+      const messages = t('staffLog.messages', { count: action.count });
+      rows.push({
+        ...base,
+        eventType: 'delete',
+        severity: 'low',
+        action: 'bulk_delete',
+        channelId: action.channelId,
+        reason: withReason(messages, reason),
+        metadata: { ...metadata, count: action.count },
+      });
+      embed
+        .setColor(STAFF_COLOR.delete)
+        .setTitle(`🗑️ ${t('staffLog.bulkDeleteTitle')}`)
+        .addFields(
+          ...who,
+          ...channelField(action.channelId),
+          { name: t('staffLog.fields.messages'), value: messages, inline: true },
+          ...reasonField()
+        );
+      break;
+    }
+    case 'automod': {
+      const rule = action.rule ?? t('staffLog.automod.unknownRule');
+      rows.push({
+        ...base,
+        eventType: 'automod',
+        severity: action.action === 'block' || action.action === 'flag' ? 'low' : 'medium',
+        action: action.action,
+        channelId: action.channelId,
+        reason: t('staffLog.automod.rule', { rule }),
+        // Whom Discord names as the one who did it on these entries is kept
+        // here: the mod-log names AutoMod.
+        metadata: { ...metadata, rule: action.rule, executorId: executor?.id ?? null },
+      });
+      embed
+        .setColor(STAFF_COLOR.automod)
+        .setTitle(`🛡️ ${t(`staffLog.automod.${action.action}`)}`)
+        .addFields(
+          ...who,
+          { name: t('staffLog.fields.rule'), value: rule.slice(0, 1024), inline: true },
+          ...channelField(action.channelId)
+        );
+      break;
+    }
+  }
+  for (const row of rows) await record(row);
+  await postToModLog(guild, embed.setTimestamp(), rows[0]?.eventType ?? action.kind);
 }

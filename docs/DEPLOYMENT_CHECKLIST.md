@@ -26,7 +26,7 @@ What to check before the bot goes into production, and right after. How to set e
 - [ ] `N8N_API_KEY` set to the secret in the webhooks' Header Auth credential
 - [ ] `DB_PASSWORD` set
 - [ ] `ALLOWED_ROLES_FOR_AI` set, unless every member may use the assistant
-- [ ] `MOD_LOG_CHANNEL_ID` set, if the staff log should go to a channel: moderation, reaction roles, `/flushdb`, members who left
+- [ ] `MOD_LOG_CHANNEL_ID` set to a text channel where the bot holds View Channel, Send Messages and Embed Links, if the staff log should go to a channel ([STAFF_LOG.md](STAFF_LOG.md))
 - [ ] `BOT_LANGUAGE` set to the server's language
 - [ ] `HARDCODED_MENTION_RESPONSE` and `RESTRICTED_RESPONSE` set, if the translated replies do not suit the server
 
@@ -106,6 +106,8 @@ Run these in a DM with the bot, against a test account:
 
 - [ ] Each action reaches the test account (a DM where the action sends one) and the server
 - [ ] Each one appears in the mod-log channel, if `MOD_LOG_CHANNEL_ID` is set
+- [ ] A role given and a timeout set in Discord itself appear there as well, ending with *Done in Discord, not by this bot*
+- [ ] The startup log has no warning starting with `Staff log:`
 
 ### Logs
 
