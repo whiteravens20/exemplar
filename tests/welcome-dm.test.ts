@@ -9,6 +9,7 @@ import {
   WELCOME_TEXT_MAX,
   WELCOMES_PER_MINUTE,
   WelcomeBudget,
+  checkWelcomeDmSetup,
   welcomeMember,
   welcomeText,
 } from '../src/utils/welcome-dm.js';
@@ -157,5 +158,36 @@ describe('welcomeMember', () => {
     const member = joined();
     await welcomeMember(member, new WelcomeBudget());
     expect(sentEmbed(member).description).toHaveLength(WELCOME_TEXT_MAX);
+  });
+});
+
+describe('checkWelcomeDmSetup', () => {
+  const guild = { name: 'Raven Den' } as any;
+
+  it('says nothing while the welcome is off', () => {
+    configManager.config.bot.welcomeDmText = '';
+    checkWelcomeDmSetup(guild);
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('says that new members get a welcome', () => {
+    configManager.config.bot.welcomeDmText = 'Hi {user}';
+    checkWelcomeDmSetup(guild);
+    expect(logger.info).toHaveBeenCalledWith('Welcome DM: new members get one when they join', {
+      characters: 'Hi <@00000000000000000000>'.length,
+    });
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('warns when the filled-in text is longer than Discord takes', () => {
+    // Exactly the limit as written, one over once "Raven Den" replaces {server}.
+    configManager.config.bot.welcomeDmText =
+      'x'.repeat(WELCOME_TEXT_MAX - '{server}'.length) + '{server}';
+    checkWelcomeDmSetup(guild);
+    expect(logger.warn).toHaveBeenCalledWith(
+      `Welcome DM: the text has ${WELCOME_TEXT_MAX + 1} characters filled in and Discord takes ${WELCOME_TEXT_MAX}; the rest is cut off`
+    );
+    expect(logger.info).not.toHaveBeenCalled();
   });
 });

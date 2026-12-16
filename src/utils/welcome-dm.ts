@@ -1,4 +1,4 @@
-import { EmbedBuilder, GuildMemberFlags, type GuildMember } from 'discord.js';
+import { EmbedBuilder, GuildMemberFlags, type Guild, type GuildMember } from 'discord.js';
 import configManager from '../config/config.js';
 import logger from './logger.js';
 import { t } from './i18n.js';
@@ -75,4 +75,19 @@ export async function welcomeMember(
     // Most often the member does not take DMs from server members.
     logger.warn('Welcome DM not delivered', { ...context, error: (error as Error).message });
   }
+}
+
+/** Say at startup whether new members get a welcome, and when it is too long for Discord. */
+export function checkWelcomeDmSetup(guild: Guild): void {
+  const raw = configManager.config.bot.welcomeDmText.trim();
+  if (!raw) return;
+  // A member ID has at most 20 digits.
+  const length = welcomeText(raw, '0'.repeat(20), guild.name).length;
+  if (length > WELCOME_TEXT_MAX) {
+    logger.warn(
+      `Welcome DM: the text has ${length} characters filled in and Discord takes ${WELCOME_TEXT_MAX}; the rest is cut off`
+    );
+    return;
+  }
+  logger.info('Welcome DM: new members get one when they join', { characters: length });
 }
