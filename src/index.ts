@@ -33,6 +33,7 @@ import guildRoleDeleteEvent from './events/guildRoleDelete.js';
 import guildMemberAddEvent from './events/guildMemberAdd.js';
 import guildMemberRemoveEvent from './events/guildMemberRemove.js';
 import guildAuditLogEntryCreateEvent from './events/guildAuditLogEntryCreate.js';
+import guildAvailableEvent from './events/guildAvailable.js';
 
 // Import slash commands
 import banCommand from './slashcommands/ban.js';
@@ -72,7 +73,8 @@ const client = new Client({
     Partials.Message, // Required for uncached messages
     Partials.Reaction, // Reaction roles on messages sent before the last restart
     Partials.User,
-    // Departures of members the bot had not cached (offline members on a large server)
+    // Departures of members not cached yet: before the member list is loaded
+    // (events/guildAvailable.ts), or when loading it failed
     Partials.GuildMember,
   ],
   // The texts come from the locale files and the operator's settings, and may
@@ -121,6 +123,7 @@ const events = [
   guildMemberAddEvent,
   guildMemberRemoveEvent,
   guildAuditLogEntryCreateEvent,
+  guildAvailableEvent,
 ];
 
 for (const event of events) {
