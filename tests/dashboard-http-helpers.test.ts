@@ -1,5 +1,8 @@
+import fs from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import en from '../src/locales/en.json' with { type: 'json' };
 import {
+  EVENT_TYPES,
   parseCookies,
   serializeCookie,
   isSnowflake,
@@ -65,6 +68,7 @@ describe('input validation', () => {
   it('allowlists enum values', () => {
     expect(asEventType('ban')).toBe('ban');
     expect(asEventType('nonsense')).toBeUndefined();
+    for (const type of EVENT_TYPES) expect(asEventType(type)).toBe(type);
     expect(asSeverity('high')).toBe('high');
     expect(asSeverity('extreme')).toBeUndefined();
     expect(asActorType('ai')).toBe('ai');
@@ -88,5 +92,23 @@ describe('input validation', () => {
     expect(asSearch('  hi  ')).toBe('hi');
     expect(asSearch('')).toBeUndefined();
     expect(asSearch('a'.repeat(500))?.length).toBe(200);
+  });
+});
+
+describe('the log filter', () => {
+  const html = fs.readFileSync(
+    new URL('../src/api/dashboard/public/index.html', import.meta.url),
+    'utf8'
+  );
+  const select = html.match(/<select id="f-eventType">([\s\S]*?)<\/select>/)?.[1] ?? '';
+  const options = [...select.matchAll(/<option value="(\w+)" data-i18n="eventTypes\.(\w+)">/g)];
+
+  it('offers every event type, under its own label', () => {
+    expect(options.map(([, value]) => value).sort()).toEqual([...EVENT_TYPES].sort());
+    for (const [, value, label] of options) expect(label).toBe(value);
+  });
+
+  it('has a label for every event type', () => {
+    for (const type of EVENT_TYPES) expect(en.dashboard.eventTypes, type).toHaveProperty(type);
   });
 });
