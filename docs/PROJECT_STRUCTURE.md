@@ -112,7 +112,7 @@ exemplar/
     │   ├── interactionCreate.ts  # Slash commands and autocomplete
     │   ├── messageReactionAdd.ts messageReactionRemove.ts  # Reaction roles
     │   ├── messageDelete.ts guildRoleDelete.ts  # Reaction-role cleanup
-    │   ├── guildMemberAdd.ts guildMemberRemove.ts  # Members who join and leave, for the staff log
+    │   ├── guildMemberAdd.ts guildMemberRemove.ts  # Members who join and leave: the staff log and the welcome DM
     │   ├── guildAuditLogEntryCreate.ts  # What staff, other bots and AutoMod do, for the staff log
     │   └── error.ts           # Error handling
     │
@@ -132,6 +132,7 @@ exemplar/
     │   ├── admin-log.ts          # Staff log entries besides moderation
     │   ├── member-departure.ts   # Left, kicked, banned or pruned, from the audit log
     │   ├── staff-actions.ts      # What the staff log takes from an audit-log entry
+    │   ├── welcome-dm.ts         # The DM for members who join
     │   └── stats-embed.ts        # Statistics embed formatting
     │
     ├── config/                # Configuration
@@ -165,6 +166,7 @@ A reaction on a bound message reaches `src/utils/reaction-role-manager.ts` throu
 | AI moderation    | `src/utils/ai-moderation.ts`, `src/utils/concurrency-limiter.ts`, `src/jobs/mute-reconciliation.ts`; see [AI_MODERATION.md](AI_MODERATION.md) |
 | Reaction roles   | `src/utils/reaction-roles.ts`, `src/utils/reaction-role-manager.ts`, `src/slashcommands/reactionrole.ts`; see [REACTION_ROLES.md](REACTION_ROLES.md) |
 | Staff log        | `src/utils/admin-log.ts`, `src/utils/member-departure.ts`, `src/utils/staff-actions.ts`, `src/events/guildMemberAdd.ts`, `src/events/guildMemberRemove.ts`, `src/events/guildAuditLogEntryCreate.ts`; see [STAFF_LOG.md](STAFF_LOG.md) |
+| Welcome DM       | `src/utils/welcome-dm.ts`, `src/events/guildMemberAdd.ts`; see [WELCOME_DM.md](WELCOME_DM.md)                               |
 | Health endpoints | `src/api/server.ts`: `/health` and `/ready` answer 503 while the database is unreachable, `/alive` always answers 200       |
 | Dashboard        | `src/api/dashboard/`; see [DASHBOARD.md](DASHBOARD.md)                                                                       |
 | Database         | `src/db/connection.ts`, `src/db/repositories/`, `migrations/`, the hourly cleanup in `src/jobs/database-cleanup.ts`; see [DATABASE.md](DATABASE.md) |

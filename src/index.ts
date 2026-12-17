@@ -18,6 +18,7 @@ import cleanupJob from './jobs/database-cleanup.js';
 import muteReconciliationJob from './jobs/mute-reconciliation.js';
 import reactionRoles from './utils/reaction-role-manager.js';
 import { checkStaffLogSetup } from './utils/admin-log.js';
+import { checkWelcomeDmSetup } from './utils/welcome-dm.js';
 import type { SlashCommand } from './types/discord.js';
 
 // Import events
@@ -181,7 +182,10 @@ async function start(): Promise<void> {
       muteReconciliationJob.start(client);
 
       const guild = client.guilds.cache.get(configManager.config.discord.serverId);
-      if (guild) void checkStaffLogSetup(guild);
+      if (guild) {
+        void checkStaffLogSetup(guild);
+        checkWelcomeDmSetup(guild);
+      }
 
       // Reaction roles (issue #24): load the bindings and drop those whose
       // message or role was deleted while the bot was offline.

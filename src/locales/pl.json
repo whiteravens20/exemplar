@@ -416,6 +416,10 @@
     },
     "created": "Konto utworzone {{date, datetime}}"
   },
+  "welcomeDm": {
+    "title": "👋 Witaj na serwerze {{server}}",
+    "footer": "Wiadomość automatyczna"
+  },
   "staffLog": {
     "footer": "Wykonane w Discordzie, nie przez tego bota",
     "unknownActor": "nieznany",

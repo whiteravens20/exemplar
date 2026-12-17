@@ -28,6 +28,7 @@ What to check before the bot goes into production, and right after. How to set e
 - [ ] `ALLOWED_ROLES_FOR_AI` set, unless every member may use the assistant
 - [ ] `MOD_LOG_CHANNEL_ID` set to a text channel where the bot holds View Channel, Send Messages and Embed Links, if the staff log should go to a channel ([STAFF_LOG.md](STAFF_LOG.md))
 - [ ] `BOT_LANGUAGE` set to the server's language
+- [ ] `WELCOME_DM_TEXT` set, in double quotes, if members who join for the first time should get a welcome DM ([WELCOME_DM.md](WELCOME_DM.md))
 - [ ] `HARDCODED_MENTION_RESPONSE` and `RESTRICTED_RESPONSE` set, if the translated replies do not suit the server
 
 ### Without Docker
