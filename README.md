@@ -93,7 +93,8 @@ Compose builds the image, starts PostgreSQL, waits for it to be healthy, runs pe
 - **AI moderation, if you want it** — messages in the channels you enrol go to a second workflow that answers `allow`, `warn`, `timeout` or `delete`, carried out like a moderator's command. Every eligible message is checked, and shadow mode reports what it would do before you let it act ([docs/AI_MODERATION.md](docs/AI_MODERATION.md))
 - **Escalation** — 3 active warnings mute a member and 100 in total ban them, whether a moderator or the AI gave them (both configurable)
 - **Reaction roles** — members take a role by reacting to a message and drop it by removing the reaction; a binding can DM the reply of `/rules` or `/help` instead ([docs/REACTION_ROLES.md](docs/REACTION_ROLES.md))
-- **A staff log** — the mod-log channel and the dashboard get every moderation action, each role granted or removed through a reaction, each reaction-role change, `/flushdb` and each member who left the server, with the moderator when someone kicked or banned them
+- **A staff log** — the mod-log channel and the dashboard get every moderation action, the reaction roles and their changes, `/flushdb`, members who join and leave, and what staff, other bots and AutoMod do to members in Discord itself: roles, timeouts, nicknames, bans, prunes and deleted messages ([docs/STAFF_LOG.md](docs/STAFF_LOG.md))
+- **A welcome DM** — a member joining for the first time gets your greeting and pointers by DM, with their mention and the server's name filled in; at most five a minute, so a raid cannot use up the bot's DMs ([docs/WELCOME_DM.md](docs/WELCOME_DM.md))
 - **English and Polish** — everything the bot writes to Discord is translated, `BOT_LANGUAGE` picks the server's language, and another language takes one file ([docs/I18N.md](docs/I18N.md))
 - **Keeps running without its database** — when PostgreSQL is unavailable, the bot falls back to in-memory state and picks the database up again, without a restart, once it is back
 - **An optional dashboard** — a read-only page behind Discord sign-in with the staff log, the AI's decisions and their reasoning, and each member's history ([docs/DASHBOARD.md](docs/DASHBOARD.md))
@@ -141,6 +142,8 @@ PostgreSQL holds the conversation history for 24 hours, the warnings (each activ
 | [docs/N8N_INTEGRATION.md](docs/N8N_INTEGRATION.md)        | What the bot sends to n8n and expects back, and the bundled assistant workflow      |
 | [docs/AI_MODERATION.md](docs/AI_MODERATION.md)            | The moderation workflow, its settings, and rolling it out in shadow mode first      |
 | [docs/REACTION_ROLES.md](docs/REACTION_ROLES.md)          | Binding a message and an emoji to a role or a command                               |
+| [docs/STAFF_LOG.md](docs/STAFF_LOG.md)                    | What the mod-log channel and the dashboard get, and what it needs                   |
+| [docs/WELCOME_DM.md](docs/WELCOME_DM.md)                  | The DM a member gets when they join, and who gets it when                           |
 | [docs/DASHBOARD.md](docs/DASHBOARD.md)                    | The read-only logging dashboard and its Discord sign-in                             |
 | [docs/I18N.md](docs/I18N.md)                              | The bot's language, and adding or correcting a translation                          |
 | [docs/DATABASE.md](docs/DATABASE.md)                      | The schema, what is kept and for how long, and migrations                           |
