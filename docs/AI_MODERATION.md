@@ -113,9 +113,11 @@ bot expects.
 ### Fast path — import the ready-made workflow
 
 A working, importable workflow lives at
-[`moderation-workflow.n8n.json`](./moderation-workflow.n8n.json). It is a
-6-node graph (Webhook → Extract payload → Moderator agent → Ollama model →
-Parse verdict → Respond) tuned for a self-hosted Ollama setup.
+[`moderation-workflow.n8n.json`](./moderation-workflow.n8n.json), tuned for a
+self-hosted Ollama setup. It has six nodes: *Moderation Webhook* receives the
+bot's call, *Extract payload* prepares it, the *Moderator* agent asks its
+model, *Qwen3 8B (moderation)*, *Parse verdict* turns the answer into a
+verdict, and *Respond to bot* sends it back.
 
 1. In n8n: **Workflows → Import from File** and pick
    `docs/moderation-workflow.n8n.json`.

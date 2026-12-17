@@ -75,11 +75,11 @@ Details: [docs/DASHBOARD.md](docs/DASHBOARD.md).
 - [x] Dependency review on pull requests, CodeQL, and Trivy scans of the repository and of the built image
 - [x] Workflow actions pinned to commit SHAs, each checked against its version tag on every run
 
-The `overrides` block in `package.json` is not covered by Dependabot. Review it by hand in every dependency sweep: a stale pin there can force a transitive dependency down into a vulnerable range.
+An `overrides` block in `package.json`, when there is one, is not covered by Dependabot. Review it by hand in every dependency sweep: a stale pin there can force a transitive dependency down into a vulnerable range.
 
 ### Container
 
-- [x] Multi-stage build; npm is removed from the runtime image
+- [x] Multi-stage build; npm, npx, corepack and yarn are removed from the runtime image
 - [x] Runs as a non-root user
 - [x] Alpine base image, pinned by version and digest
 - [x] `docker-compose.yml` runs the bot with a read-only root filesystem, all capabilities dropped, `no-new-privileges` and `/tmp` mounted `noexec`

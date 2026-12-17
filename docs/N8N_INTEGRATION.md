@@ -48,12 +48,7 @@ The bot splits long replies to fit Discord's message limit.
 
 ## The bundled workflow
 
-[`assistant-workflow.n8n.json`](assistant-workflow.n8n.json) is a ready-to-import version of the workflow the bot is developed against:
-
-```
-Discord Webhook → Extract payload → Check Mode ─┬─ code → Code agent ────┬→ ResponseMerger → Send Response to Discord
-                                                └─ chat → General agent ─┘
-```
+[`assistant-workflow.n8n.json`](assistant-workflow.n8n.json) is a ready-to-import version of the workflow the bot is developed against. The bot's call arrives at **Discord Webhook**, and **Extract payload** lifts the bot's fields out of the request body. **Check Mode** hands a `code` request to the **Code** agent and anything else to the **General** agent. **ResponseMerger** puts the answering agent's output into `response`, and **Send Response to Discord** returns it to the bot.
 
 - **Code** agent: coding system prompt, `qwen2.5-coder:7b-instruct` on Ollama.
 - **General** agent: `ministral-3:8b` on Ollama, with two tools: `web_search` (SearXNG) and `wikipedia`.

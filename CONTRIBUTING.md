@@ -46,7 +46,7 @@ Contributions that are **welcome**:
 - Security improvements or hardening
 - Test coverage gaps
 - Documentation corrections
-- Translations: a new language is one file in `src/locales/` (see [docs/I18N.md](docs/I18N.md))
+- Translations: a new language is one file in `src/locales/` and its code in `LANGUAGES` (see [docs/I18N.md](docs/I18N.md))
 - Features that fit a self-hosted bot for a single server
 
 Contributions we will **not accept**:
@@ -156,7 +156,7 @@ Both must pass before you open a PR; CI runs them on every pull request.
 
 ### Texts
 
-Everything the bot writes on Discord or shows in the dashboard comes from the locale files, never from a string in the code. Add the key to every file in `src/locales/` and read it with `t()`; `npm test` fails when a language misses a key. Log messages stay in English. See [docs/I18N.md](docs/I18N.md).
+Everything the bot writes on Discord or shows in the dashboard comes from the locale files, never from a string in the code. Add the key to the file of every language in `LANGUAGES` and read it with `t()`; `npm test` fails when one of them misses a key. Log messages stay in English. See [docs/I18N.md](docs/I18N.md).
 
 ### Logging and errors
 
@@ -254,7 +254,7 @@ Exemplar acts on people and handles their messages. The following rules apply st
 
 ### AI-assisted code
 
-Most of this project is written with AI coding tools, as the [README](README.md#how-the-code-is-written-and-checked) describes, and contributions may be too. Do not submit AI output that you cannot explain and defend in review: read it, test it and take responsibility for it.
+This project is built using AI coding tools, as the [README](README.md#how-the-code-is-written-and-checked) describes, and contributions may be too. Do not submit AI output that you cannot explain and defend in review: read it, test it and take responsibility for it.
 
 ### Pull request security checklist
 

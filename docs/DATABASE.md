@@ -97,7 +97,7 @@ the Compose database:
    docker compose up -d postgres
    ```
 
-2. **Run migrations** (needs `npm install` and `npm run build` first):
+2. **Run migrations** (needs `npm ci` and `npm run build` first):
    ```bash
    npm run migrate:up
    ```
@@ -109,14 +109,16 @@ the Compose database:
 
 ### Manual Setup (Without Docker)
 
-1. **Create database**:
+1. **Create the user and a database it owns**:
    ```sql
-   CREATE DATABASE discord_bot;
    CREATE USER bot_user WITH PASSWORD 'your_password';
-   GRANT ALL PRIVILEGES ON DATABASE discord_bot TO bot_user;
+   CREATE DATABASE discord_bot OWNER bot_user;
    ```
+   The user has to own the database. From PostgreSQL 15 on, `GRANT ALL
+   PRIVILEGES ON DATABASE` alone does not let it create tables in the `public`
+   schema, and the migrations stop with `permission denied for schema public`.
 
-2. **Run migrations** (needs `npm install` and `npm run build` first):
+2. **Run migrations** (needs `npm ci` and `npm run build` first):
    ```bash
    npm run migrate:up
    ```

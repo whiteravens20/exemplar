@@ -17,6 +17,8 @@ import DashboardServer from './api/dashboard/server.js';
 import cleanupJob from './jobs/database-cleanup.js';
 import muteReconciliationJob from './jobs/mute-reconciliation.js';
 import reactionRoles from './utils/reaction-role-manager.js';
+import { checkStaffLogSetup } from './utils/admin-log.js';
+import { checkWelcomeDmSetup } from './utils/welcome-dm.js';
 import type { SlashCommand } from './types/discord.js';
 
 // Import events
@@ -28,6 +30,10 @@ import messageDeleteEvent from './events/messageDelete.js';
 import messageReactionAddEvent from './events/messageReactionAdd.js';
 import messageReactionRemoveEvent from './events/messageReactionRemove.js';
 import guildRoleDeleteEvent from './events/guildRoleDelete.js';
+import guildMemberAddEvent from './events/guildMemberAdd.js';
+import guildMemberRemoveEvent from './events/guildMemberRemove.js';
+import guildAuditLogEntryCreateEvent from './events/guildAuditLogEntryCreate.js';
+import guildAvailableEvent from './events/guildAvailable.js';
 
 // Import slash commands
 import banCommand from './slashcommands/ban.js';
@@ -67,7 +73,14 @@ const client = new Client({
     Partials.Message, // Required for uncached messages
     Partials.Reaction, // Reaction roles on messages sent before the last restart
     Partials.User,
+    // Departures of members not cached yet: before the member list is loaded
+    // (events/guildAvailable.ts), or when loading it failed
+    Partials.GuildMember,
   ],
+  // The texts come from the locale files and the operator's settings, and may
+  // name @everyone, @here or a role. Only users, and the author of a message
+  // the bot replies to, can be pinged.
+  allowedMentions: { parse: ['users'], repliedUser: true },
 });
 
 client.commands = new Collection<string, SlashCommand>();
@@ -107,6 +120,10 @@ const events = [
   messageReactionAddEvent,
   messageReactionRemoveEvent,
   guildRoleDeleteEvent,
+  guildMemberAddEvent,
+  guildMemberRemoveEvent,
+  guildAuditLogEntryCreateEvent,
+  guildAvailableEvent,
 ];
 
 for (const event of events) {
@@ -166,6 +183,12 @@ async function start(): Promise<void> {
     // applied by the escalation ladder before the previous shutdown).
     client.once(Events.ClientReady, () => {
       muteReconciliationJob.start(client);
+
+      const guild = client.guilds.cache.get(configManager.config.discord.serverId);
+      if (guild) {
+        void checkStaffLogSetup(guild);
+        checkWelcomeDmSetup(guild);
+      }
 
       // Reaction roles (issue #24): load the bindings and drop those whose
       // message or role was deleted while the bot was offline.

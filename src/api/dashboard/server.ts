@@ -431,6 +431,9 @@ class DashboardServer {
   private redactedConfig(): unknown {
     const c = configManager.config;
     return {
+      bot: {
+        welcomeDmConfigured: c.bot.welcomeDmText.trim().length > 0,
+      },
       moderation: {
         aiMode: c.moderation.aiMode,
         aiModerationConfigured: c.moderation.aiModerationUrl.length > 0,
