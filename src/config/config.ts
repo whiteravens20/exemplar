@@ -24,6 +24,7 @@ class ConfigManager {
         restrictedResponse:
           process.env.RESTRICTED_RESPONSE || t('bot.restrictedResponse'),
         rulesText: process.env.RULES_TEXT || '',
+        welcomeDmText: process.env.WELCOME_DM_TEXT || '',
       },
       moderation: {
         allowedRoles: this.parseRoles(process.env.ALLOWED_ROLES_FOR_AI),

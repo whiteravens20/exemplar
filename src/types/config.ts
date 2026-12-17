@@ -18,6 +18,11 @@ export interface BotSettings {
    * people, so a pointer + Discord link is fine. Empty = a "not configured" notice.
    */
   rulesText: string;
+  /**
+   * The DM a new member gets when they join. Source: WELCOME_DM_TEXT env var,
+   * with `\n` for a new line and `{user}` / `{server}` filled in. Empty = off.
+   */
+  welcomeDmText: string;
 }
 
 export type AiModerationMode = 'off' | 'shadow' | 'enforce';
