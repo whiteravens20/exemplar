@@ -204,8 +204,8 @@ const history = await conversationRepo.getRecentMessages(discordId, 20);
 // Flush user history (clears both bot conversations and n8n AI Agent memory)
 await conversationRepo.flushUserConversations(discordId);
 
-// Flush all conversations (admin - clears both bot and n8n memory)
-await conversationRepo.flushAllConversations();
+// Flush all conversations, rate limits and statistics (admin), all or nothing
+await conversationRepo.flushAll();
 ```
 
 #### RateLimitRepository
