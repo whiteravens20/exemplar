@@ -13,6 +13,7 @@ import N8NClient from './n8n-client.js';
 import { ConcurrencyLimiter } from './concurrency-limiter.js';
 import warningRepo from '../db/repositories/warning-repository.js';
 import moderationLogRepo from '../db/repositories/moderation-log-repository.js';
+import { fitField } from './admin-log.js';
 import {
   applyDeleteMessage,
   applyTimeout,
@@ -504,7 +505,7 @@ async function postUncheckedReport(guild: Guild): Promise<void> {
       },
       {
         name: t('moderation.fields.channel'),
-        value: [...report.channels].map((id) => `<#${id}>`).join(' '),
+        value: fitField([...report.channels].map((id) => `<#${id}>`)),
         inline: true,
       },
       {
