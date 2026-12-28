@@ -59,6 +59,12 @@ interface ModLogDescriptor {
   severity: ModerationSeverity;
 }
 
+/** Somebody an entry names. Without a name from Discord the ID stands for it. */
+interface Named {
+  id: string;
+  tag: string | null;
+}
+
 export interface ActionResult {
   success: boolean;
   /** Plain-text message — used for failures / denials. */
@@ -200,7 +206,7 @@ export function checkBasePermissions(
 async function sendModLog(
   guild: Guild,
   descriptor: ModLogDescriptor,
-  target: User,
+  target: Named,
   reason: string,
   actor: Actor,
   extra?: { metadata?: Record<string, unknown> }
@@ -235,7 +241,7 @@ async function sendModLog(
       .addFields(
         {
           name: t('moderation.fields.user'),
-          value: `${target.tag} (${target.id})`,
+          value: `${target.tag ?? target.id} (${target.id})`,
           inline: true,
         },
         { name: t('moderation.fields.moderator'), value: actor.label, inline: true },
@@ -255,7 +261,7 @@ async function sendModLog(
 
 export function buildModEmbed(
   action: string,
-  target: User,
+  target: Named,
   reason: string,
   color: number,
   extraFields?: { name: string; value: string; inline?: boolean }[]
@@ -266,7 +272,7 @@ export function buildModEmbed(
     .addFields(
       {
         name: t('moderation.fields.user'),
-        value: `${target.tag} (${target.id})`,
+        value: `${target.tag ?? target.id} (${target.id})`,
         inline: true,
       },
       {
@@ -433,26 +439,9 @@ export async function applyUnban(
   userId: string,
   actor: Actor
 ): Promise<ActionResult> {
+  const done = t('moderation.unban.done');
   try {
-    const done = t('moderation.unban.done');
     await guild.bans.remove(userId, done);
-    const user = await guild.client.users.fetch(userId);
-    await sendModLog(
-      guild,
-      {
-        title: t('moderation.unban.logTitle'),
-        eventType: 'unban',
-        action: 'unban',
-        severity: 'info',
-      },
-      user,
-      done,
-      actor
-    );
-    return {
-      success: true,
-      embed: buildModEmbed(done, user, done, 0x2ecc71),
-    };
   } catch (error) {
     logger.warn('Unban failed', { userId, error: (error as Error).message });
     return {
@@ -460,6 +449,25 @@ export async function applyUnban(
       content: t('moderation.unban.failed'),
     };
   }
+  // The ban is lifted by now, so a name that cannot be had is no failure.
+  const user = await guild.client.users.fetch(userId).catch(() => null);
+  const target: Named = { id: userId, tag: user?.tag ?? null };
+  await sendModLog(
+    guild,
+    {
+      title: t('moderation.unban.logTitle'),
+      eventType: 'unban',
+      action: 'unban',
+      severity: 'info',
+    },
+    target,
+    done,
+    actor
+  );
+  return {
+    success: true,
+    embed: buildModEmbed(done, target, done, 0x2ecc71),
+  };
 }
 
 export async function applyTimeout(
