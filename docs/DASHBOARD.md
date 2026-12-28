@@ -60,7 +60,8 @@ the database cleanup job.
 - **Authorization** is decided from the bot's own view of the configured guild —
   not from OAuth scopes. A user may view the dashboard if they are the **guild
   owner**, hold **Administrator** or **Manage Server**, or hold one of the roles
-  in `DASHBOARD_ALLOWED_ROLES` (falling back to `ALLOWED_ROLES_FOR_AI`).
+  in `DASHBOARD_ALLOWED_ROLES`. The roles in `ALLOWED_ROLES_FOR_AI` do not count
+  here: they are for chatting with the bot.
 - Access is re-checked against live guild membership on every request (with a
   short cache), so removing a user's roles revokes access promptly.
 
@@ -102,7 +103,7 @@ The dashboard exposes moderation data, so it is hardened deny-by-default:
    DASHBOARD_OAUTH_REDIRECT_URI=http://localhost:3001/callback
    DASHBOARD_PUBLIC_BASE_URL=http://localhost:3001
    DASHBOARD_SESSION_SECRET=$(openssl rand -hex 32)
-   DASHBOARD_ALLOWED_ROLES=        # optional; falls back to ALLOWED_ROLES_FOR_AI
+   DASHBOARD_ALLOWED_ROLES=        # optional; roles let in besides the admins
    DASHBOARD_COOKIE_SECURE=false   # true behind HTTPS
    ```
 3. **Migrate & run**:
