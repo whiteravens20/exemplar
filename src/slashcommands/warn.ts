@@ -11,6 +11,7 @@ import {
   withAppAvailability,
   resolveGuildInvoker,
   actorFromInteraction,
+  answerWithAction,
 } from './shared.js';
 
 const command: SlashCommand = {
@@ -63,24 +64,9 @@ const command: SlashCommand = {
       return;
     }
 
-    const result = await applyWarn(
-      base.guild,
-      targetUser,
-      reason,
-      actorFromInteraction(interaction)
+    await answerWithAction(interaction, () =>
+      applyWarn(base.guild, targetUser, reason, actorFromInteraction(interaction))
     );
-
-    if (result.success && result.embed) {
-      const embeds = [result.embed];
-      if (result.autoMute?.embed) embeds.push(result.autoMute.embed);
-      if (result.autoBan?.embed) embeds.push(result.autoBan.embed);
-      await interaction.reply({ embeds });
-    } else {
-      await interaction.reply({
-        content: result.content ?? t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
   },
 };
 

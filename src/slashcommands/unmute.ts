@@ -11,6 +11,7 @@ import {
   withAppAvailability,
   resolveModerationContext,
   actorFromInteraction,
+  answerWithAction,
 } from './shared.js';
 
 const command: SlashCommand = {
@@ -36,19 +37,9 @@ const command: SlashCommand = {
       return;
     }
 
-    const result = await applyUntimeout(
-      ctx.targetMember,
-      actorFromInteraction(interaction)
+    await answerWithAction(interaction, () =>
+      applyUntimeout(ctx.targetMember, actorFromInteraction(interaction))
     );
-
-    if (result.success && result.embed) {
-      await interaction.reply({ embeds: [result.embed] });
-    } else {
-      await interaction.reply({
-        content: result.content ?? t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
   },
 };
 

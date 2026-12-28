@@ -11,6 +11,7 @@ import {
   withAppAvailability,
   resolveModerationContext,
   actorFromInteraction,
+  answerWithAction,
 } from './shared.js';
 
 const command: SlashCommand = {
@@ -43,20 +44,9 @@ const command: SlashCommand = {
     }
 
     const reason = interaction.options.getString('reason') ?? t('moderation.noReason');
-    const result = await applyKick(
-      ctx.targetMember,
-      reason,
-      actorFromInteraction(interaction)
+    await answerWithAction(interaction, () =>
+      applyKick(ctx.targetMember, reason, actorFromInteraction(interaction))
     );
-
-    if (result.success && result.embed) {
-      await interaction.reply({ embeds: [result.embed] });
-    } else {
-      await interaction.reply({
-        content: result.content ?? t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
   },
 };
 
