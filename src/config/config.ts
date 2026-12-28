@@ -75,12 +75,7 @@ class ConfigManager {
         publicBaseUrl:
           process.env.DASHBOARD_PUBLIC_BASE_URL || 'http://localhost:3001',
         sessionSecret: process.env.DASHBOARD_SESSION_SECRET || '',
-        // Falls back to the AI moderation allowed-roles list when a dashboard
-        // specific list isn't provided.
-        allowedRoles: this.parseRoles(
-          process.env.DASHBOARD_ALLOWED_ROLES ||
-            process.env.ALLOWED_ROLES_FOR_AI
-        ),
+        allowedRoles: this.parseRoles(process.env.DASHBOARD_ALLOWED_ROLES),
         cookieSecure: process.env.DASHBOARD_COOKIE_SECURE === 'true',
         sessionTtlSeconds: this.parsePositiveInt(
           process.env.DASHBOARD_SESSION_TTL_SECONDS,
