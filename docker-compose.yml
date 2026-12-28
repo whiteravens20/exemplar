@@ -31,6 +31,16 @@ services:
     # Security options
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # The image starts as root, sees to it that the data directory belongs to the
+    # postgres user, and goes on as that user, who has none of these.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     # Logging
     logging:
       driver: "json-file"

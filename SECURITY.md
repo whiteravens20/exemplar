@@ -83,6 +83,7 @@ An `overrides` block in `package.json`, when there is one, is not covered by Dep
 - [x] Runs as a non-root user
 - [x] Alpine base image, pinned by version and digest
 - [x] `docker-compose.yml` runs the bot with a read-only root filesystem, all capabilities dropped, `no-new-privileges` and `/tmp` mounted `noexec`
+- [x] The PostgreSQL container starts with the five capabilities its start script needs; the server itself runs as the `postgres` user with none
 
 ### What this does NOT protect against
 
