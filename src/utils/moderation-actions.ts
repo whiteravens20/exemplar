@@ -690,6 +690,7 @@ async function autoBanForThreshold(
   const escalatedActor: Actor = {
     id: actor.id,
     label: t('moderation.autoBan.actor', { actor: actor.label }),
+    type: actor.type,
   };
 
   const member = await resolveInvokingMember(guild, target.id);
@@ -780,6 +781,7 @@ export async function reconcileMuteForUser(
   const escalatedActor: Actor = {
     id: actor.id,
     label: t('moderation.autoMute.actor', { actor: actor.label }),
+    type: actor.type,
   };
 
   const result = await applyTimeout(
