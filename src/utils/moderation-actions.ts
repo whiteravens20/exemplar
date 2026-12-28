@@ -1,6 +1,8 @@
 import {
   EmbedBuilder,
   ChannelType,
+  DiscordAPIError,
+  RESTJSONErrorCodes,
   type Client,
   type Guild,
   type GuildMember,
@@ -67,6 +69,10 @@ export interface ActionResult {
   autoBan?: ActionResult;
   /** Set when the escalation ladder auto-muted the user as part of this warn. */
   autoMute?: ActionResult;
+  /** What should have followed from this warn and could not be carried out. */
+  failedStep?: { name: string; problem: string };
+  /** When a timeout that was set ends, epoch ms. */
+  mutedUntil?: number;
 }
 
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
@@ -117,6 +123,34 @@ export async function resolveInvokingMember(
   userId: string
 ): Promise<GuildMember | null> {
   return guild.members.fetch(userId).catch(() => null);
+}
+
+/** What Discord answers for somebody who is not on the server. */
+const NOT_A_MEMBER = new Set<unknown>([
+  RESTJSONErrorCodes.UnknownMember,
+  RESTJSONErrorCodes.UnknownUser,
+]);
+
+/**
+ * The member, or null when they are not on the server. Throws when Discord does
+ * not say, for a caller that would otherwise take a lost request for somebody
+ * who has left.
+ */
+export async function fetchMember(
+  guild: Guild,
+  userId: string
+): Promise<GuildMember | null> {
+  try {
+    return await guild.members.fetch(userId);
+  } catch (error) {
+    if (error instanceof DiscordAPIError && NOT_A_MEMBER.has(error.code)) return null;
+    throw error;
+  }
+}
+
+/** When the member's timeout ends, epoch ms. Discord keeps the end of one that is over. */
+export function timeoutEnd(member: GuildMember): number {
+  return member.communicationDisabledUntilTimestamp ?? 0;
 }
 
 // ── Validation helpers ───────────────────────────────────────────────────────
@@ -447,6 +481,7 @@ export async function applyTimeout(
       { name: t('moderation.fields.expires'), value: `<t:${expiresUnix}:R>` },
     ]
   );
+  const mutedUntil = Date.now() + durationMs;
   try {
     await target.timeout(durationMs, reason);
   } catch (error) {
@@ -456,6 +491,9 @@ export async function applyTimeout(
       content: t('moderation.mute.failed', { error: (error as Error).message }),
     };
   }
+  // It took the place of an automatic one, if there was one; what the
+  // escalation ladder mutes, it records itself.
+  await aiModMuteRepo.delete(target.id);
   await sendModLog(
     target.guild,
     {
@@ -471,6 +509,7 @@ export async function applyTimeout(
   );
   return {
     success: true,
+    mutedUntil,
     embed: buildModEmbed(t('moderation.mute.done'), target.user, reason, 0x9b59b6, [
       {
         name: t('moderation.fields.duration'),
@@ -494,7 +533,7 @@ export async function applyUntimeout(
   if (!target.moderatable) {
     return { success: false, content: t('moderation.unmute.cannot') };
   }
-  if (!target.communicationDisabledUntil) {
+  if (timeoutEnd(target) <= Date.now()) {
     return { success: false, content: t('moderation.unmute.notMuted') };
   }
   try {
@@ -506,6 +545,8 @@ export async function applyUntimeout(
       content: t('moderation.unmute.failed', { error: (error as Error).message }),
     };
   }
+  // The reconciliation job would put an automatic mute on again.
+  await aiModMuteRepo.delete(target.id);
   const done = t('moderation.unmute.done');
   await sendModLog(
     target.guild,
@@ -705,8 +746,10 @@ async function autoBanForThreshold(
  * maximum. Records the mute in `ai_mod_active_mutes` so the reconciliation
  * job can lift or extend it as warnings come and go.
  *
- * Returns the timeout `ActionResult` on success, or null if the user is not in
- * the guild / has fewer than threshold active warnings.
+ * Returns the `ActionResult` of the timeout, or null when there is nothing to
+ * do: the user is not in the guild, has fewer than threshold active warnings,
+ * or is timed out for longer already. Throws when Discord or the database does
+ * not say.
  */
 export async function reconcileMuteForUser(
   guild: Guild,
@@ -722,14 +765,16 @@ export async function reconcileMuteForUser(
   );
   if (!oldestExpiry) return null;
 
+  const member = await fetchMember(guild, target.id);
+  if (!member) return null;
+
   const now = Date.now();
   const capExpiry = now + MAX_TIMEOUT_MS;
   const expiresAt = Math.min(oldestExpiry.getTime(), capExpiry);
   const durationMs = expiresAt - now;
   if (durationMs <= 0) return null;
-
-  const member = await resolveInvokingMember(guild, target.id);
-  if (!member) return null;
+  // Applied or extended, never shortened: a longer one was set by a person.
+  if (timeoutEnd(member) >= expiresAt) return null;
 
   const reason = t('moderation.autoMute.reason', { count: activeCount });
   const escalatedActor: Actor = {
@@ -745,7 +790,8 @@ export async function reconcileMuteForUser(
   );
 
   if (result.success) {
-    await aiModMuteRepo.upsert(target.id, new Date(expiresAt));
+    // The end Discord was given: the notice to the member went out before it.
+    await aiModMuteRepo.upsert(target.id, new Date(result.mutedUntil ?? expiresAt));
   }
 
   return result;

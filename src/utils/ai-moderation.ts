@@ -17,6 +17,7 @@ import {
   applyTimeout,
   applyWarn,
   parseDuration,
+  timeoutEnd,
   type Actor,
 } from './moderation-actions.js';
 import type { ModerationSeverity } from '../types/database.js';
@@ -347,6 +348,13 @@ async function enforce(
         .catch(() => null);
       if (!member) {
         logger.warn('AI moderation timeout skipped — target not in guild', {
+          userId: message.author.id,
+        });
+        return;
+      }
+      // A verdict can arrive after a moderator has dealt with the member.
+      if (timeoutEnd(member) >= Date.now() + durationMs) {
+        logger.info('AI moderation timeout skipped — the member is timed out for longer', {
           userId: message.author.id,
         });
         return;

@@ -26,8 +26,9 @@ warning, regardless of source:
 
 | Trigger                                | Result                                           |
 |----------------------------------------|--------------------------------------------------|
-| 3 active warnings (default, configurable) | Auto-mute. Duration = time until the user's oldest active warning expires, capped at Discord's 28-day max. |
+| 3 active warnings (default, configurable) | Auto-mute. Duration = time until the user's oldest active warning expires, capped at Discord's 28-day max. A longer timeout that is already running stays as it is. |
 | Active count drops below the threshold | Auto-unmute on the next reconcile tick (~hourly), or sooner if Discord's natural timeout expiry already lifted it. |
+| A moderator lifts or changes the timeout | That stands: the bot neither puts the auto-mute on again nor lifts the moderator's timeout. The next warning is judged anew. |
 | 100 historical warnings (default, configurable; lifetime, includes expired) | Auto-ban. Supersedes the mute path. |
 
 AI verdicts and human `/warn`s share the same `warnings` table, so a user with
@@ -90,7 +91,8 @@ The bot reads `result.data.verdict`:
 - `action: "warn"` — `applyWarn` is called. May trigger the escalation ladder
   (auto-mute or auto-ban) if thresholds are hit.
 - `action: "timeout"` — requires `duration` in the format `30s`, `10m`, `2h`,
-  `1d`. Discord caps timeouts at 28 days.
+  `1d`. Discord caps timeouts at 28 days. A member who is timed out for longer
+  already stays so.
 - `action: "delete"` — the offending message is deleted; the user is DM'd with
   the channel reference and a content preview so they know which message of
   theirs was removed.
