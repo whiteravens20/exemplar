@@ -44,6 +44,9 @@ type Outcome = 'unmuted' | 'extended' | 'dropped' | 'skipped';
 /** Whether the member's timeout is no longer the one that was recorded. */
 function isReplaced(member: GuildMember, recordedEnd: number): boolean {
   const end = timeoutEnd(member);
+  // Discord keeps the end of a timeout that ran out, so none at all is a lifted
+  // one, also when the bot was away and looks only after the recorded end.
+  if (end === 0) return true;
   if (end > recordedEnd + SAME_MUTE_MS) return end > Date.now();
   // One that should still be running was lifted or cut short.
   return recordedEnd > Date.now() && end < recordedEnd - SAME_MUTE_MS;

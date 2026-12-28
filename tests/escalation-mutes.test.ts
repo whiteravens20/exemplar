@@ -173,6 +173,30 @@ describe('an automatic mute', () => {
     expect(mutes.size).toBe(0);
   });
 
+  it('is not put on again when it was lifted there and the bot was away at its end', async () => {
+    const { guild, member, runJob } = setup();
+    await threeWarnings(guild, member);
+
+    vi.setSystemTime(start + DAY);
+    member.communicationDisabledUntilTimestamp = null;
+    // Discord keeps the end of a mute that ran out by itself, so this one did not.
+    vi.setSystemTime(start + 28 * DAY + HOUR);
+    await runJob();
+
+    expect(member.communicationDisabledUntilTimestamp).toBeNull();
+    expect(mutes.size).toBe(0);
+  });
+
+  it('is put on again when it ran out while the bot was away and the warnings have not', async () => {
+    const { guild, member, runJob } = setup();
+    await threeWarnings(guild, member);
+
+    vi.setSystemTime(start + 28 * DAY + HOUR);
+    await runJob();
+
+    expect(member.communicationDisabledUntilTimestamp).toBe(start + 30 * DAY);
+  });
+
   it('gives way to a shorter mute of a moderator for good', async () => {
     const { guild, member, runJob } = setup();
     await threeWarnings(guild, member);
