@@ -60,7 +60,6 @@ export interface ModerationConfig {
 
 export interface LoggingConfig {
   level: string;
-  dir: string;
 }
 
 export interface DatabaseConfig {
