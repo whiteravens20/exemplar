@@ -5,7 +5,7 @@ import express, {
   type Response,
   type NextFunction,
 } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import type { Server } from 'node:http';
 import type { Client } from 'discord.js';
 import logger from '../../utils/logger.js';
