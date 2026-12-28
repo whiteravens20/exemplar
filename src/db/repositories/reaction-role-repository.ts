@@ -7,7 +7,8 @@ const COLUMNS =
 
 /**
  * Reaction-role bindings. Writes throw so the admin command can report the
- * failure; the bulk reads and cleanups used by the runtime log and degrade.
+ * failure, and so does reading them all: an empty list would put every binding
+ * out of use. The cleanups used by the runtime log and degrade.
  */
 class ReactionRoleRepository {
   /** Insert a binding. Returns null when the exact binding already exists. */
@@ -43,18 +44,11 @@ class ReactionRoleRepository {
 
   async findAll(guildId: string): Promise<ReactionRoleRow[]> {
     if (!db.isAvailable()) return [];
-    try {
-      const result = await db.query<ReactionRoleRow>(
-        `SELECT ${COLUMNS} FROM reaction_roles WHERE guild_id = $1 ORDER BY id`,
-        [guildId]
-      );
-      return result.rows;
-    } catch (error) {
-      logger.error('Failed to load reaction roles', {
-        error: (error as Error).message,
-      });
-      return [];
-    }
+    const result = await db.query<ReactionRoleRow>(
+      `SELECT ${COLUMNS} FROM reaction_roles WHERE guild_id = $1 ORDER BY id`,
+      [guildId]
+    );
+    return result.rows;
   }
 
   /** Delete every binding on the given messages. Returns the count deleted. */

@@ -114,7 +114,7 @@ exemplar/
     │   ├── messageDelete.ts guildRoleDelete.ts  # Reaction-role cleanup
     │   ├── guildMemberAdd.ts guildMemberRemove.ts  # Members who join and leave: the staff log and the welcome DM
     │   ├── guildAuditLogEntryCreate.ts  # What staff, other bots and AutoMod do, for the staff log
-    │   ├── guildAvailable.ts  # The member list, so departures show roles and join date
+    │   ├── guildAvailable.ts  # The member list, so departures show roles and join date, and the reaction-role check a start without the server put off
     │   └── error.ts           # Error handling
     │
     ├── utils/                 # Utilities

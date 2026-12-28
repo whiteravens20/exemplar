@@ -1,6 +1,7 @@
 import { Events, GatewayRateLimitError, type Guild } from 'discord.js';
 import configManager from '../config/config.js';
 import logger from '../utils/logger.js';
+import reactionRoles from '../utils/reaction-role-manager.js';
 import type { BotEvent } from '../types/discord.js';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,7 +39,7 @@ const event: BotEvent = {
   name: Events.GuildAvailable,
   async execute(guild: Guild) {
     if (guild.id !== configManager.config.discord.serverId) return;
-    await loadMembers(guild);
+    await Promise.all([loadMembers(guild), reactionRoles.serverAvailable(guild)]);
   },
 };
 
