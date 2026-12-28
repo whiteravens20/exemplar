@@ -481,7 +481,10 @@ class DashboardServer {
   start(): Promise<void> {
     const port = configManager.config.dashboard.port;
     return new Promise((resolve, reject) => {
-      this.server = this.app.listen(port, () => {
+      this.server = this.app.listen(port, (error?: Error) => {
+        // Express calls this for a server that could not listen, too; the
+        // listener below deals with that.
+        if (error) return;
         logger.info('Dashboard server started', {
           port,
           url: configManager.config.dashboard.publicBaseUrl,
