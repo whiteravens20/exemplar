@@ -454,7 +454,8 @@ yourself or a real member:
   second attempt after 30 s and a third after another 60 s, as long as the
   message is less than ten minutes old. Within one attempt the `N8NClient`
   already retries network errors, 5xx and 429 three times with exponential
-  backoff.
+  backoff, but not a 504, or Cloudflare's 524: a proxy that gave up waiting has
+  passed the message on, and n8n is still working on it.
 - **Messages that could not be checked**: when the attempts are used up, the
   bot logs `AI moderation: message not analysed` and posts a "could not check
   some messages" notice in the mod-log channel with the count, the channels
