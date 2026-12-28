@@ -130,32 +130,48 @@ function splitWithCodeBlocks(text: string, maxLength: number): string[] {
 }
 
 /**
- * Split large code block by lines
+ * Cut text into pieces of at most `size` characters, never through an emoji
+ */
+function cut(text: string, size: number): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+  while (text.length - start > size) {
+    let end = start + size;
+    // Most emoji take two code units, and half of one is no character.
+    if (size > 1 && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
+    pieces.push(text.slice(start, end));
+    start = end;
+  }
+  pieces.push(text.slice(start));
+  return pieces;
+}
+
+/**
+ * Split large code block by lines, each part a code block of its own
  */
 function splitLargeCodeBlock(codeBlock: string, maxLength: number): string[] {
+  // As Discord reads it: a first line that is one word names the language, and
+  // the closing fence may stand right behind the last statement.
+  const [, language = '', code = ''] =
+    codeBlock.match(/^```(?:([\w+.#-]{0,30})\n)?([\s\S]*?)\n?```$/) ?? [];
+  const open = `\`\`\`${language}\n`;
+  const close = '\n```';
+  const room = Math.max(maxLength - open.length - close.length, 1);
+
   const chunks: string[] = [];
-  const lines = codeBlock.split('\n');
-
-  const firstLine = lines[0];
-  const language = firstLine.replace('```', '').trim();
-
-  let currentChunk = '```' + language + '\n';
-
-  for (let i = 1; i < lines.length - 1; i++) {
-    const line = lines[i];
-    const lineWithNewline = line + '\n';
-
-    if (currentChunk.length + lineWithNewline.length + 4 > maxLength) {
-      currentChunk += '```';
-      chunks.push(currentChunk);
-      currentChunk = '```' + language + '\n' + lineWithNewline;
+  let current: string | null = null;
+  // A line that fills more than a part is cut, as one outside of a block is.
+  for (const line of code.split('\n').flatMap((whole) => cut(whole, room))) {
+    if (current === null) {
+      current = line;
+    } else if (current.length + 1 + line.length > room) {
+      chunks.push(open + current + close);
+      current = line;
     } else {
-      currentChunk += lineWithNewline;
+      current += `\n${line}`;
     }
   }
-
-  currentChunk += '```';
-  chunks.push(currentChunk);
+  chunks.push(open + (current ?? '') + close);
 
   return chunks;
 }
@@ -260,20 +276,12 @@ function splitLongLine(line: string, maxLength: number): string[] {
  * Split a very long word (last resort)
  */
 function splitLongWord(word: string, maxLength: number): string[] {
-  const chunks: string[] = [];
   const continuationMarker = '...';
-  const splitLength = maxLength - continuationMarker.length;
+  const pieces = cut(word, maxLength - continuationMarker.length);
 
-  for (let i = 0; i < word.length; i += splitLength) {
-    const chunk = word.substring(i, i + splitLength);
-    if (i + splitLength < word.length) {
-      chunks.push(chunk + continuationMarker);
-    } else {
-      chunks.push(chunk);
-    }
-  }
-
-  return chunks;
+  return pieces.map((piece, i) =>
+    i < pieces.length - 1 ? piece + continuationMarker : piece
+  );
 }
 
 export { splitMessage, DISCORD_MAX_LENGTH, SAFE_LENGTH };
