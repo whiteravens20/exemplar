@@ -109,6 +109,11 @@ export function formatDuration(ms: number): string {
   return `${seconds}s`;
 }
 
+/** Whether Discord takes a timeout of this length: more than nothing, up to 28 days. */
+export function isTimeoutLength(durationMs: number | null): durationMs is number {
+  return durationMs !== null && durationMs > 0 && durationMs <= MAX_TIMEOUT_MS;
+}
+
 // ── Guild / member resolution ────────────────────────────────────────────────
 
 /** Resolve the single configured server (`DISCORD_SERVER_ID`). */
@@ -466,7 +471,7 @@ export async function applyTimeout(
   if (!target.moderatable) {
     return { success: false, content: t('moderation.mute.cannot') };
   }
-  if (durationMs <= 0 || durationMs > MAX_TIMEOUT_MS) {
+  if (!isTimeoutLength(durationMs)) {
     return { success: false, content: t('moderation.mute.tooLong') };
   }
   const expiresUnix = Math.floor((Date.now() + durationMs) / 1000);

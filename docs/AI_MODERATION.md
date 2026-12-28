@@ -99,8 +99,8 @@ The bot reads `result.data.verdict`:
 - `action: "ban"` is **not** in the AI contract. Bans only happen via the
   100-historical-warnings rule, never directly from a verdict.
 
-A malformed verdict (missing/unknown `action`, `timeout` without a parseable
-`duration`) is logged at `error` and treated as `allow`. Use this fail-open
+A malformed verdict (missing/unknown `action`, `timeout` without a `duration`
+between one second and 28 days) is logged at `error` and treated as `allow`. Use this fail-open
 behaviour during testing so a broken workflow doesn't take the moderation
 surface down.
 

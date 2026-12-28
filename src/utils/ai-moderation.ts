@@ -16,6 +16,8 @@ import {
   applyDeleteMessage,
   applyTimeout,
   applyWarn,
+  fetchMember,
+  isTimeoutLength,
   parseDuration,
   timeoutEnd,
   type Actor,
@@ -178,9 +180,7 @@ export function validateVerdict(raw: unknown): ModerationVerdict | null {
   if (typeof v.duration === 'string') verdict.duration = v.duration;
   if (typeof v.rule === 'string') verdict.rule = v.rule;
   if (action === 'timeout') {
-    if (!verdict.duration || parseDuration(verdict.duration) === null) {
-      return null;
-    }
+    if (!isTimeoutLength(parseDuration(verdict.duration ?? ''))) return null;
   }
   return verdict;
 }

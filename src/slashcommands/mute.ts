@@ -49,7 +49,7 @@ const command: SlashCommand = {
     }
 
     const durationMs = parseDuration(interaction.options.getString('duration', true));
-    if (durationMs === null) {
+    if (!durationMs) {
       await interaction.reply({
         content: t('commands.mute.invalidDuration'),
         flags: MessageFlags.Ephemeral,
