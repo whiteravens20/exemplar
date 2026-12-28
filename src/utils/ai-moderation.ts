@@ -2,6 +2,7 @@ import {
   ChannelType,
   EmbedBuilder,
   type Guild,
+  type GuildMember,
   type Message,
   type TextChannel,
 } from 'discord.js';
@@ -12,11 +13,15 @@ import N8NClient from './n8n-client.js';
 import { ConcurrencyLimiter } from './concurrency-limiter.js';
 import warningRepo from '../db/repositories/warning-repository.js';
 import moderationLogRepo from '../db/repositories/moderation-log-repository.js';
+import { fitField } from './admin-log.js';
 import {
   applyDeleteMessage,
   applyTimeout,
   applyWarn,
+  fetchMember,
+  isTimeoutLength,
   parseDuration,
+  timeoutEnd,
   type Actor,
 } from './moderation-actions.js';
 import type { ModerationSeverity } from '../types/database.js';
@@ -177,9 +182,7 @@ export function validateVerdict(raw: unknown): ModerationVerdict | null {
   if (typeof v.duration === 'string') verdict.duration = v.duration;
   if (typeof v.rule === 'string') verdict.rule = v.rule;
   if (action === 'timeout') {
-    if (!verdict.duration || parseDuration(verdict.duration) === null) {
-      return null;
-    }
+    if (!isTimeoutLength(parseDuration(verdict.duration ?? ''))) return null;
   }
   return verdict;
 }
@@ -250,14 +253,16 @@ async function postShadowLog(
 }
 
 /**
- * Tell the moderators that a verdict could not be carried out — typically a
- * missing permission, such as Manage Messages for a delete. Otherwise the
- * failure is only in the bot's log and the message stays up unnoticed.
+ * Tell the moderators that a verdict, or the mute or ban that follows from a
+ * warning, could not be carried out — typically a missing permission, such as
+ * Manage Messages for a delete. Otherwise the failure is only in the bot's log
+ * and the message stays up unnoticed.
  */
 async function postFailureLog(
   message: Message,
   verdict: ModerationVerdict,
-  detail: string | undefined
+  detail: string | undefined,
+  followUp?: string
 ): Promise<void> {
   const modLogChannelId = configManager.config.moderation.modLogChannelId;
   const channel = modLogChannelId
@@ -267,7 +272,7 @@ async function postFailureLog(
 
   const embed = new EmbedBuilder()
     .setColor(0xe67e22)
-    .setTitle(t('aiModeration.failedTitle', { action: verdict.action }))
+    .setTitle(t('aiModeration.failedTitle', { action: followUp ?? verdict.action }))
     .addFields(
       {
         name: t('moderation.fields.user'),
@@ -289,7 +294,9 @@ async function postFailureLog(
       },
       { name: t('moderation.fields.content'), value: buildPreview(message.content) }
     )
-    .setFooter({ text: t('aiModeration.failedFooter') })
+    .setFooter({
+      text: followUp ? t('aiModeration.stepFailedFooter') : t('aiModeration.failedFooter'),
+    })
     .setTimestamp();
 
   try {
@@ -334,6 +341,14 @@ async function enforce(
           detail: result.content,
         });
         await postFailureLog(message, verdict, result.content);
+      } else if (result.failedStep) {
+        const { name, problem } = result.failedStep;
+        logger.warn('AI moderation: what follows from a warning failed', {
+          userId: message.author.id,
+          step: name,
+          detail: problem,
+        });
+        await postFailureLog(message, verdict, problem, name);
       }
       return;
     }
@@ -342,11 +357,27 @@ async function enforce(
       const duration = verdict.duration ?? '';
       const durationMs = parseDuration(duration);
       if (durationMs === null) return;
-      const member = await guild.members
-        .fetch(message.author.id)
-        .catch(() => null);
+      let member: GuildMember | null;
+      try {
+        member = await fetchMember(guild, message.author.id);
+      } catch (error) {
+        const detail = (error as Error).message;
+        logger.warn('AI moderation timeout failed', {
+          userId: message.author.id,
+          detail,
+        });
+        await postFailureLog(message, verdict, detail);
+        return;
+      }
       if (!member) {
         logger.warn('AI moderation timeout skipped — target not in guild', {
+          userId: message.author.id,
+        });
+        return;
+      }
+      // A verdict can arrive after a moderator has dealt with the member.
+      if (timeoutEnd(member) >= Date.now() + durationMs) {
+        logger.info('AI moderation timeout skipped — the member is timed out for longer', {
           userId: message.author.id,
         });
         return;
@@ -474,7 +505,7 @@ async function postUncheckedReport(guild: Guild): Promise<void> {
       },
       {
         name: t('moderation.fields.channel'),
-        value: [...report.channels].map((id) => `<#${id}>`).join(' '),
+        value: fitField([...report.channels].map((id) => `<#${id}>`)),
         inline: true,
       },
       {

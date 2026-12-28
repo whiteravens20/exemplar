@@ -13,7 +13,7 @@ import logger from '../utils/logger.js';
 import { t } from '../utils/i18n.js';
 import { withAppAvailability, getDmAccess } from './shared.js';
 
-/** The help text for `context`, or null when they may not use the bot. */
+/** The help text for `context`, or the no-permission reply when they may not use the bot. */
 async function helpMessage(context: CommandContext): Promise<{
   message: BaseMessageOptions;
   restricted: boolean;

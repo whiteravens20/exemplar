@@ -76,6 +76,18 @@ describe('validateVerdict', () => {
     ).toBeNull();
   });
 
+  it('rejects a timeout Discord would not take', () => {
+    expect(validateVerdict({ action: 'timeout', duration: '0s' })).toBeNull();
+    expect(validateVerdict({ action: 'timeout', duration: '29d' })).toBeNull();
+    expect(validateVerdict({ action: 'timeout', duration: `${'9'.repeat(400)}d` })).toBeNull();
+  });
+
+  it('accepts a timeout of the 28 days Discord allows', () => {
+    expect(
+      validateVerdict({ action: 'timeout', duration: '28d', reason: 'spam' })
+    ).toEqual({ action: 'timeout', duration: '28d', reason: 'spam' });
+  });
+
   it('accepts delete', () => {
     expect(validateVerdict({ action: 'delete' })).toEqual({ action: 'delete' });
   });

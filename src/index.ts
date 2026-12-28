@@ -27,6 +27,7 @@ import readyEvent from './events/ready.js';
 import interactionCreateEvent from './events/interactionCreate.js';
 import messageCreateEvent from './events/messageCreate.js';
 import messageDeleteEvent from './events/messageDelete.js';
+import messageDeleteBulkEvent from './events/messageDeleteBulk.js';
 import messageReactionAddEvent from './events/messageReactionAdd.js';
 import messageReactionRemoveEvent from './events/messageReactionRemove.js';
 import guildRoleDeleteEvent from './events/guildRoleDelete.js';
@@ -43,7 +44,7 @@ import unmuteCommand from './slashcommands/unmute.js';
 import unbanCommand from './slashcommands/unban.js';
 import warnCommand from './slashcommands/warn.js';
 import helpCommand from './slashcommands/help.js';
-import rulesCommand from './slashcommands/rules.js';
+import rulesCommand, { checkRulesText } from './slashcommands/rules.js';
 import codeCommand from './slashcommands/code.js';
 import flushmemoryCommand from './slashcommands/flushmemory.js';
 import warningsCommand from './slashcommands/warnings.js';
@@ -117,6 +118,7 @@ const events = [
   interactionCreateEvent,
   messageCreateEvent,
   messageDeleteEvent,
+  messageDeleteBulkEvent,
   messageReactionAddEvent,
   messageReactionRemoveEvent,
   guildRoleDeleteEvent,
@@ -189,6 +191,7 @@ async function start(): Promise<void> {
         void checkStaffLogSetup(guild);
         checkWelcomeDmSetup(guild);
       }
+      checkRulesText();
 
       // Reaction roles (issue #24): load the bindings and drop those whose
       // message or role was deleted while the bot was offline.

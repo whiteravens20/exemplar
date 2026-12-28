@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   EmbedBuilder,
   MessageFlags,
+  embedLength,
   type ChatInputCommandInteraction,
 } from 'discord.js';
 import type { SlashCommand } from '../types/discord.js';
@@ -13,6 +14,10 @@ import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import type { Warning } from '../types/database.js';
 import { withAppAvailability, getDmAccess } from './shared.js';
+
+// Discord takes 25 fields and 6000 characters in an embed; the footer needs some.
+const MAX_SHOWN = 25;
+const LENGTH_BUDGET = 5900;
 
 const command: SlashCommand = {
   data: withAppAvailability(
@@ -111,7 +116,8 @@ const command: SlashCommand = {
       return issuerNames.get(id) ?? null;
     };
 
-    for (const [index, warning] of warnings.slice(0, 25).entries()) {
+    let shown = 0;
+    for (const [index, warning] of warnings.slice(0, MAX_SHOWN).entries()) {
       const expiresAt = new Date(warning.expires_at);
       const issuedAt = new Date(warning.issued_at);
       const daysLeft = Math.ceil(
@@ -134,12 +140,15 @@ const command: SlashCommand = {
       }
       const fieldValue = lines.join('\n');
 
+      const length = fieldName.length + fieldValue.length;
+      if (embedLength(embed.data) + length > LENGTH_BUDGET) break;
       embed.addFields({ name: fieldName, value: fieldValue, inline: false });
+      shown += 1;
     }
 
-    if (warnings.length > 25) {
+    if (warnings.length > shown) {
       embed.setFooter({
-        text: t('commands.warnings.footer', { shown: 25, total: warnings.length }),
+        text: t('commands.warnings.footer', { shown, total: warnings.length }),
       });
     }
 

@@ -20,6 +20,12 @@ export function redactWebhookUrl(url: string): string {
   }
 }
 
+/**
+ * The statuses of a proxy that gave up waiting for n8n; 524 is Cloudflare's. The
+ * request has reached n8n by then, as one that timed out here has.
+ */
+const GATEWAY_TIMEOUTS = new Set([504, 524]);
+
 class N8NClient {
   private workflowUrl: string;
   private apiKey: string;
@@ -64,6 +70,7 @@ class N8NClient {
     }
 
     const status = error.response.status;
+    if (GATEWAY_TIMEOUTS.has(status)) return false;
     return status >= 500 || status === 429;
   }
 
@@ -120,10 +127,15 @@ class N8NClient {
         return this.triggerWorkflow(data, retryCount + 1);
       }
 
+      const status = axiosError.response?.status;
       return {
         success: false,
-        error: axiosError.message,
-        status: axiosError.response?.status,
+        // Whoever asked is told of a timeout, by this word in the error.
+        error:
+          status !== undefined && GATEWAY_TIMEOUTS.has(status)
+            ? `Gateway timeout: ${axiosError.message}`
+            : axiosError.message,
+        status,
         isRetryable,
       };
     }

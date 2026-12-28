@@ -57,9 +57,7 @@ class DatabaseConnection {
       if (!this.pool) {
         throw new Error('Pool not initialized');
       }
-      const client = await this.pool.connect();
-      await client.query('SELECT 1');
-      client.release();
+      await this.pool.query('SELECT 1');
 
       this.isConnected = true;
       this.retryCount = 0;
@@ -138,12 +136,7 @@ class DatabaseConnection {
     if (!this.pool || this.isConnected || this.reconnecting) return;
     this.reconnecting = true;
     try {
-      const client = await this.pool.connect();
-      try {
-        await client.query('SELECT 1');
-      } finally {
-        client.release();
-      }
+      await this.pool.query('SELECT 1');
     } catch (error) {
       logger.debug('Database still unavailable', {
         error: (error as Error).message,
@@ -202,6 +195,38 @@ class DatabaseConnection {
         query: text.substring(0, 100),
       });
       throw error;
+    }
+  }
+
+  /**
+   * Run `work` in a transaction: all of its statements count, or none. Out of
+   * the pool nobody listens to a connection, and an error event nobody listens
+   * to ends the process. One that is lost in the middle is heard here, and the
+   * statement that was running on it fails by itself.
+   */
+  async transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.getPool().connect();
+    const onLost = (error: Error): void => {
+      logger.warn('Database connection lost during a transaction', {
+        error: error.message,
+      });
+    };
+    client.on('error', onLost);
+    let usable = true;
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      // A connection that cannot roll back does not go back into the pool.
+      await client.query('ROLLBACK').catch(() => {
+        usable = false;
+      });
+      throw error;
+    } finally {
+      client.off('error', onLost);
+      client.release(!usable);
     }
   }
 

@@ -73,15 +73,23 @@ const event: BotEvent = {
 
       const errorContent = t('errors.commandFailed');
 
-      if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({
-          content: errorContent,
-          flags: MessageFlags.Ephemeral,
-        });
-      } else {
-        await interaction.reply({
-          content: errorContent,
-          flags: MessageFlags.Ephemeral,
+      try {
+        if (interaction.replied || interaction.deferred) {
+          await interaction.followUp({
+            content: errorContent,
+            flags: MessageFlags.Ephemeral,
+          });
+        } else {
+          await interaction.reply({
+            content: errorContent,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+      } catch (replyError) {
+        logger.error('Could not say that a command failed', {
+          command: interaction.commandName,
+          userId: interaction.user.id,
+          error: (replyError as Error).message,
         });
       }
     }

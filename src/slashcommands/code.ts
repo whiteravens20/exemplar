@@ -7,6 +7,7 @@ import type { SlashCommand } from '../types/discord.js';
 import configManager from '../config/config.js';
 import logger from '../utils/logger.js';
 import N8NClient from '../utils/n8n-client.js';
+import { assistantLimiter } from '../utils/rate-limiter.js';
 import { splitMessage } from '../utils/message-splitter.js';
 import { estimateTokens } from '../utils/token-estimator.js';
 import { t } from '../utils/i18n.js';
@@ -52,7 +53,21 @@ const command: SlashCommand = {
       return;
     }
 
+    // Discord takes a first answer for three seconds, and a database that does not
+    // answer is waited for longer than that.
     await interaction.deferReply();
+
+    const rateLimit = await assistantLimiter.checkLimit(interaction.user.id);
+    if (!rateLimit.allowed) {
+      await interaction.editReply({
+        content: t('assistant.rateLimited', { count: rateLimit.retryAfter ?? 0 }),
+      });
+      logger.warn('Rate limit exceeded', {
+        userId: interaction.user.id,
+        retryAfter: rateLimit.retryAfter,
+      });
+      return;
+    }
 
     const conversationContext = await conversationRepo.getRecentMessages(
       interaction.user.id,

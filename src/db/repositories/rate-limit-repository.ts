@@ -16,72 +16,62 @@ class RateLimitRepository {
       return null;
     }
 
-    const client = await db.getPool().connect();
-
     try {
-      await client.query('BEGIN');
-
-      const userResult = await client.query<{ user_id: number }>(
-        'SELECT get_or_create_user($1) as user_id',
-        [discordId]
-      );
-      const userId = userResult.rows[0].user_id;
-
-      const limitResult = await client.query<{
-        request_timestamps: number[] | null;
-      }>(
-        'SELECT request_timestamps FROM rate_limits WHERE user_id = $1 FOR UPDATE',
-        [userId]
-      );
-
-      const now = Date.now();
-      const cutoff = now - windowMs;
-      let timestamps: number[] = [];
-
-      if (
-        limitResult.rows.length > 0 &&
-        limitResult.rows[0].request_timestamps
-      ) {
-        timestamps = limitResult.rows[0].request_timestamps.filter(
-          (ts) => ts > cutoff
+      return await db.transaction(async (client) => {
+        const userResult = await client.query<{ user_id: number }>(
+          'SELECT get_or_create_user($1) as user_id',
+          [discordId]
         );
-      }
+        const userId = userResult.rows[0].user_id;
 
-      const currentCount = timestamps.length;
-      const allowed = currentCount < maxRequests;
-
-      if (allowed) {
-        timestamps.push(now);
-
-        await client.query(
-          `INSERT INTO rate_limits (user_id, request_timestamps, updated_at)
-           VALUES ($1, $2, NOW())
-           ON CONFLICT (user_id)
-           DO UPDATE SET request_timestamps = $2, updated_at = NOW()`,
-          [userId, JSON.stringify(timestamps)]
+        const limitResult = await client.query<{
+          request_timestamps: number[] | null;
+        }>(
+          'SELECT request_timestamps FROM rate_limits WHERE user_id = $1 FOR UPDATE',
+          [userId]
         );
-      }
 
-      await client.query('COMMIT');
+        const now = Date.now();
+        const cutoff = now - windowMs;
+        let timestamps: number[] = [];
 
-      const remaining = Math.max(0, maxRequests - timestamps.length);
-      const resetAt = new Date(Math.min(...timestamps) + windowMs);
+        if (
+          limitResult.rows.length > 0 &&
+          limitResult.rows[0].request_timestamps
+        ) {
+          timestamps = limitResult.rows[0].request_timestamps.filter(
+            (ts) => ts > cutoff
+          );
+        }
 
-      return {
-        allowed,
-        remaining,
-        resetAt,
-        current: timestamps.length,
-      };
+        const currentCount = timestamps.length;
+        const allowed = currentCount < maxRequests;
+
+        if (allowed) {
+          timestamps.push(now);
+
+          await client.query(
+            `INSERT INTO rate_limits (user_id, request_timestamps, updated_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT (user_id)
+             DO UPDATE SET request_timestamps = $2, updated_at = NOW()`,
+            [userId, JSON.stringify(timestamps)]
+          );
+        }
+
+        return {
+          allowed,
+          remaining: Math.max(0, maxRequests - timestamps.length),
+          resetAt: new Date(Math.min(...timestamps) + windowMs),
+          current: timestamps.length,
+        };
+      });
     } catch (error) {
-      await client.query('ROLLBACK');
       logger.error('Failed to check rate limit', {
         error: (error as Error).message,
         discordId,
       });
       return null;
-    } finally {
-      client.release();
     }
   }
 

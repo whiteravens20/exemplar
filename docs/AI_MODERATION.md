@@ -26,8 +26,9 @@ warning, regardless of source:
 
 | Trigger                                | Result                                           |
 |----------------------------------------|--------------------------------------------------|
-| 3 active warnings (default, configurable) | Auto-mute. Duration = time until the user's oldest active warning expires, capped at Discord's 28-day max. |
+| 3 active warnings (default, configurable) | Auto-mute. Duration = time until the user's oldest active warning expires, capped at Discord's 28-day max. A longer timeout that is already running stays as it is. |
 | Active count drops below the threshold | Auto-unmute on the next reconcile tick (~hourly), or sooner if Discord's natural timeout expiry already lifted it. |
+| A moderator lifts or changes the timeout | That stands: the bot neither puts the auto-mute on again nor lifts the moderator's timeout. The next warning is judged anew. |
 | 100 historical warnings (default, configurable; lifetime, includes expired) | Auto-ban. Supersedes the mute path. |
 
 AI verdicts and human `/warn`s share the same `warnings` table, so a user with
@@ -90,15 +91,16 @@ The bot reads `result.data.verdict`:
 - `action: "warn"` — `applyWarn` is called. May trigger the escalation ladder
   (auto-mute or auto-ban) if thresholds are hit.
 - `action: "timeout"` — requires `duration` in the format `30s`, `10m`, `2h`,
-  `1d`. Discord caps timeouts at 28 days.
+  `1d`. Discord caps timeouts at 28 days. A member who is timed out for longer
+  already stays so.
 - `action: "delete"` — the offending message is deleted; the user is DM'd with
   the channel reference and a content preview so they know which message of
   theirs was removed.
 - `action: "ban"` is **not** in the AI contract. Bans only happen via the
   100-historical-warnings rule, never directly from a verdict.
 
-A malformed verdict (missing/unknown `action`, `timeout` without a parseable
-`duration`) is logged at `error` and treated as `allow`. Use this fail-open
+A malformed verdict (missing/unknown `action`, `timeout` without a `duration`
+between one second and 28 days) is logged at `error` and treated as `allow`. Use this fail-open
 behaviour during testing so a broken workflow doesn't take the moderation
 surface down.
 
@@ -355,8 +357,9 @@ intent is required for AI moderation.
 Members**, the auto-ban needs **Ban Members**, and a `delete` verdict needs
 **Manage Messages** — the one permission the rest of the bot does not use, so
 add it to the bot's role when you turn AI moderation on. The bot's role also
-has to sit above the members it acts on. When an action fails, the bot posts a
-"could not carry out" entry in the mod-log channel with the reason.
+has to sit above the members it acts on. When an action fails, the auto-mute and
+the auto-ban included, the bot posts a "could not carry out" entry in the mod-log
+channel with the reason. After a `/warn` the moderator reads it in the answer.
 
 ---
 
@@ -451,7 +454,8 @@ yourself or a real member:
   second attempt after 30 s and a third after another 60 s, as long as the
   message is less than ten minutes old. Within one attempt the `N8NClient`
   already retries network errors, 5xx and 429 three times with exponential
-  backoff.
+  backoff, but not a 504, or Cloudflare's 524: a proxy that gave up waiting has
+  passed the message on, and n8n is still working on it.
 - **Messages that could not be checked**: when the attempts are used up, the
   bot logs `AI moderation: message not analysed` and posts a "could not check
   some messages" notice in the mod-log channel with the count, the channels

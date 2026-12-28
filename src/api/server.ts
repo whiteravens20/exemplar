@@ -84,7 +84,10 @@ class HealthCheckServer {
   start(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
-        this.server = this.app.listen(this.port, () => {
+        this.server = this.app.listen(this.port, (error?: Error) => {
+          // Express calls this for a server that could not listen, too; the
+          // listener below deals with that.
+          if (error) return;
           logger.info('Health check server started', { port: this.port });
           resolve();
         });

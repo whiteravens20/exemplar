@@ -63,6 +63,10 @@ export function clampLimit(limit: number | undefined): number {
   return Math.max(1, Math.min(MAX_QUERY_LIMIT, Math.floor(limit)));
 }
 
+/**
+ * The dashboard's event log. Writing never throws, reading does: an empty page
+ * would say that nothing has happened.
+ */
 class ModerationLogRepository {
   /**
    * Append a moderation event. Fire-and-forget by contract: a logging failure
@@ -111,137 +115,102 @@ class ModerationLogRepository {
 
   /** Paginated, filtered query. Returns the page rows plus the total match count. */
   async query(filters: ModerationLogFilters): Promise<ModerationLogPage> {
-    if (!db.isAvailable()) return { rows: [], total: 0 };
-
     const { clause, params } = buildLogWhere(filters);
     const limit = clampLimit(filters.limit);
     const offset = Math.max(0, Math.floor(filters.offset ?? 0));
 
-    try {
-      const totalResult = await db.query<{ count: string }>(
-        `SELECT COUNT(*)::BIGINT AS count FROM moderation_logs ${clause}`,
-        params
-      );
-      const total = parseInt(totalResult.rows[0]?.count ?? '0', 10);
+    const totalResult = await db.query<{ count: string }>(
+      `SELECT COUNT(*)::BIGINT AS count FROM moderation_logs ${clause}`,
+      params
+    );
+    const total = parseInt(totalResult.rows[0]?.count ?? '0', 10);
 
-      const rowsResult = await db.query<ModerationLogRow>(
-        `SELECT * FROM moderation_logs ${clause}
-         ORDER BY created_at DESC, id DESC
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-        [...params, limit, offset]
-      );
+    const rowsResult = await db.query<ModerationLogRow>(
+      `SELECT * FROM moderation_logs ${clause}
+       ORDER BY created_at DESC, id DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset]
+    );
 
-      return { rows: rowsResult.rows, total };
-    } catch (error) {
-      logger.error('Failed to query moderation logs', {
-        error: (error as Error).message,
-      });
-      return { rows: [], total: 0 };
-    }
+    return { rows: rowsResult.rows, total };
   }
 
   /** Single row by id, or null. */
   async getById(id: string): Promise<ModerationLogRow | null> {
-    if (!db.isAvailable()) return null;
-    try {
-      const result = await db.query<ModerationLogRow>(
-        'SELECT * FROM moderation_logs WHERE id = $1',
-        [id]
-      );
-      return result.rows[0] ?? null;
-    } catch (error) {
-      logger.error('Failed to fetch moderation log by id', {
-        error: (error as Error).message,
-        id,
-      });
-      return null;
-    }
+    const result = await db.query<ModerationLogRow>(
+      'SELECT * FROM moderation_logs WHERE id = $1',
+      [id]
+    );
+    return result.rows[0] ?? null;
   }
 
   /** Aggregate stats for the dashboard overview over the last `days` days. */
   async getStats(days: number): Promise<ModerationLogStats> {
-    const empty: ModerationLogStats = {
-      total: 0,
-      byType: {},
-      bySeverity: {},
-      byActorType: {},
-      daily: [],
-      topTargets: [],
-    };
-    if (!db.isAvailable()) return empty;
-
     const windowClause = "created_at > NOW() - ($1 || ' days')::INTERVAL";
 
-    try {
-      const [byType, bySeverity, byActor, daily, topTargets] = await Promise.all([
-        db.query<{ key: string; count: string }>(
-          `SELECT event_type AS key, COUNT(*)::BIGINT AS count
-             FROM moderation_logs WHERE ${windowClause}
-             GROUP BY event_type`,
-          [days]
-        ),
-        db.query<{ key: string; count: string }>(
-          `SELECT severity AS key, COUNT(*)::BIGINT AS count
-             FROM moderation_logs WHERE ${windowClause}
-             GROUP BY severity`,
-          [days]
-        ),
-        db.query<{ key: string; count: string }>(
-          `SELECT actor_type AS key, COUNT(*)::BIGINT AS count
-             FROM moderation_logs WHERE ${windowClause}
-             GROUP BY actor_type`,
-          [days]
-        ),
-        db.query<{ day: string; count: string }>(
-          `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day,
-                  COUNT(*)::BIGINT AS count
-             FROM moderation_logs WHERE ${windowClause}
-             GROUP BY 1 ORDER BY 1`,
-          [days]
-        ),
-        db.query<{ user_id: string; username: string | null; count: string }>(
-          `SELECT target_user_id AS user_id,
-                  MAX(target_username) AS username,
-                  COUNT(*)::BIGINT AS count
-             FROM moderation_logs
-             WHERE ${windowClause} AND target_user_id IS NOT NULL
-             GROUP BY target_user_id
-             ORDER BY count DESC
-             LIMIT 10`,
-          [days]
-        ),
-      ]);
+    const [byType, bySeverity, byActor, daily, topTargets] = await Promise.all([
+      db.query<{ key: string; count: string }>(
+        `SELECT event_type AS key, COUNT(*)::BIGINT AS count
+           FROM moderation_logs WHERE ${windowClause}
+           GROUP BY event_type`,
+        [days]
+      ),
+      db.query<{ key: string; count: string }>(
+        `SELECT severity AS key, COUNT(*)::BIGINT AS count
+           FROM moderation_logs WHERE ${windowClause}
+           GROUP BY severity`,
+        [days]
+      ),
+      db.query<{ key: string; count: string }>(
+        `SELECT actor_type AS key, COUNT(*)::BIGINT AS count
+           FROM moderation_logs WHERE ${windowClause}
+           GROUP BY actor_type`,
+        [days]
+      ),
+      db.query<{ day: string; count: string }>(
+        `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day,
+                COUNT(*)::BIGINT AS count
+           FROM moderation_logs WHERE ${windowClause}
+           GROUP BY 1 ORDER BY 1`,
+        [days]
+      ),
+      db.query<{ user_id: string; username: string | null; count: string }>(
+        `SELECT target_user_id AS user_id,
+                MAX(target_username) AS username,
+                COUNT(*)::BIGINT AS count
+           FROM moderation_logs
+           WHERE ${windowClause} AND target_user_id IS NOT NULL
+           GROUP BY target_user_id
+           ORDER BY count DESC
+           LIMIT 10`,
+        [days]
+      ),
+    ]);
 
-      const toMap = (rows: Array<{ key: string; count: string }>) =>
-        rows.reduce<Record<string, number>>((acc, r) => {
-          acc[r.key] = parseInt(r.count, 10);
-          return acc;
-        }, {});
+    const toMap = (rows: Array<{ key: string; count: string }>) =>
+      rows.reduce<Record<string, number>>((acc, r) => {
+        acc[r.key] = parseInt(r.count, 10);
+        return acc;
+      }, {});
 
-      const byTypeMap = toMap(byType.rows);
-      const total = Object.values(byTypeMap).reduce((a, b) => a + b, 0);
+    const byTypeMap = toMap(byType.rows);
+    const total = Object.values(byTypeMap).reduce((a, b) => a + b, 0);
 
-      return {
-        total,
-        byType: byTypeMap,
-        bySeverity: toMap(bySeverity.rows),
-        byActorType: toMap(byActor.rows),
-        daily: daily.rows.map((r) => ({
-          day: r.day,
-          count: parseInt(r.count, 10),
-        })),
-        topTargets: topTargets.rows.map((r) => ({
-          userId: r.user_id,
-          username: r.username,
-          count: parseInt(r.count, 10),
-        })),
-      };
-    } catch (error) {
-      logger.error('Failed to compute moderation log stats', {
-        error: (error as Error).message,
-      });
-      return empty;
-    }
+    return {
+      total,
+      byType: byTypeMap,
+      bySeverity: toMap(bySeverity.rows),
+      byActorType: toMap(byActor.rows),
+      daily: daily.rows.map((r) => ({
+        day: r.day,
+        count: parseInt(r.count, 10),
+      })),
+      topTargets: topTargets.rows.map((r) => ({
+        userId: r.user_id,
+        username: r.username,
+        count: parseInt(r.count, 10),
+      })),
+    };
   }
 }
 

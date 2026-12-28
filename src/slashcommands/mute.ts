@@ -11,6 +11,7 @@ import {
   withAppAvailability,
   resolveModerationContext,
   actorFromInteraction,
+  answerWithAction,
 } from './shared.js';
 
 const command: SlashCommand = {
@@ -49,7 +50,7 @@ const command: SlashCommand = {
     }
 
     const durationMs = parseDuration(interaction.options.getString('duration', true));
-    if (durationMs === null) {
+    if (!durationMs) {
       await interaction.reply({
         content: t('commands.mute.invalidDuration'),
         flags: MessageFlags.Ephemeral,
@@ -58,21 +59,14 @@ const command: SlashCommand = {
     }
 
     const reason = interaction.options.getString('reason') ?? t('moderation.noReason');
-    const result = await applyTimeout(
-      ctx.targetMember,
-      durationMs,
-      reason,
-      actorFromInteraction(interaction)
+    await answerWithAction(interaction, () =>
+      applyTimeout(
+        ctx.targetMember,
+        durationMs,
+        reason,
+        actorFromInteraction(interaction)
+      )
     );
-
-    if (result.success && result.embed) {
-      await interaction.reply({ embeds: [result.embed] });
-    } else {
-      await interaction.reply({
-        content: result.content ?? t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
   },
 };
 

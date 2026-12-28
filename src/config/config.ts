@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import logger from '../utils/logger.js';
 import { t } from '../utils/i18n.js';
 import type { BotConfig, AiModerationMode } from '../types/config.js';
@@ -49,7 +47,6 @@ class ConfigManager {
       },
       logging: {
         level: process.env.LOG_LEVEL || 'info',
-        dir: path.join(process.cwd(), 'logs'),
       },
       database: {
         host: process.env.DB_HOST || 'localhost',
@@ -86,8 +83,6 @@ class ConfigManager {
         ),
       },
     };
-
-    this.ensureLogsDir();
   }
 
   parseAiMode(value: string | undefined): AiModerationMode {
@@ -114,14 +109,6 @@ class ConfigManager {
       .split(',')
       .map((role) => role.trim())
       .filter((role) => role.length > 0);
-  }
-
-  ensureLogsDir(): void {
-    const logDir = this.config.logging.dir;
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-      logger.info(`Created logs directory: ${logDir}`);
-    }
   }
 
   getConfig(): BotConfig {
