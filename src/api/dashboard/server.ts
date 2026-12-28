@@ -370,6 +370,22 @@ class DashboardServer {
     this.app.use((_req, res) => {
       res.status(404).json({ error: 'Not found' });
     });
+
+    // Express's own answer to an error would carry its stack trace.
+    this.app.use(
+      (error: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+        if (res.headersSent) {
+          next(error);
+          return;
+        }
+        if (error.status && error.status < 500) {
+          res.status(error.status).json({ error: 'Bad request' });
+          return;
+        }
+        logger.error('Dashboard request failed', { path: req.path, error: error.message });
+        res.status(500).json({ error: 'Internal error' });
+      }
+    );
   }
 
   // ── Handlers ──────────────────────────────────────────────────────────────

@@ -541,6 +541,7 @@
     },
     "noData": "No data.",
     "none": "None.",
+    "loadFailed": "Couldn't load this: {{error}}",
     "eventTypes": {
       "warn": "warn",
       "ban": "ban",

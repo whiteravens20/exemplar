@@ -561,6 +561,7 @@
     },
     "noData": "Brak danych.",
     "none": "Brak.",
+    "loadFailed": "Nie udało się tego wczytać: {{error}}",
     "eventTypes": {
       "warn": "ostrzeżenie",
       "ban": "ban",
