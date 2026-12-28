@@ -257,11 +257,22 @@ async function list(
 
   let description = '';
   let shown = 0;
-  for (const lines of blocks.values()) {
-    const block = lines.join('\n');
-    if (description.length + block.length + 2 > LIST_BUDGET) break;
-    description += (description ? '\n\n' : '') + block;
-    shown += lines.length - 1;
+  for (const [link, ...bindings] of blocks.values()) {
+    const start = `${description ? '\n\n' : ''}${link}`;
+    const room = LIST_BUDGET - description.length - start.length;
+    let block = '';
+    let fitting = 0;
+    for (const line of bindings) {
+      if (block.length + 1 + line.length > room) break;
+      block += `\n${line}`;
+      fitting += 1;
+    }
+    // The bindings of one message stay together, unless no list holds them all.
+    const tooLong = link.length + 1 + bindings.join('\n').length > LIST_BUDGET;
+    if (fitting === 0 || (fitting < bindings.length && !tooLong)) break;
+    description += start + block;
+    shown += fitting;
+    if (fitting < bindings.length) break;
   }
   if (shown < rows.length) {
     description += `\n\n${t('commands.reactionrole.listMore', { count: rows.length - shown })}`;
