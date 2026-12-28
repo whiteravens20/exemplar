@@ -53,11 +53,14 @@ const command: SlashCommand = {
       return;
     }
 
+    // Discord takes a first answer for three seconds, and a database that does not
+    // answer is waited for longer than that.
+    await interaction.deferReply();
+
     const rateLimit = await assistantLimiter.checkLimit(interaction.user.id);
     if (!rateLimit.allowed) {
-      await interaction.reply({
+      await interaction.editReply({
         content: t('assistant.rateLimited', { count: rateLimit.retryAfter ?? 0 }),
-        flags: MessageFlags.Ephemeral,
       });
       logger.warn('Rate limit exceeded', {
         userId: interaction.user.id,
@@ -65,8 +68,6 @@ const command: SlashCommand = {
       });
       return;
     }
-
-    await interaction.deferReply();
 
     const conversationContext = await conversationRepo.getRecentMessages(
       interaction.user.id,

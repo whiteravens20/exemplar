@@ -30,16 +30,17 @@ describe('the limit of five messages a minute', () => {
 
   /** /code by a member; gives what the bot answered without asking n8n. */
   async function code(userId: string): Promise<string | undefined> {
-    const reply = vi.fn().mockResolvedValue(undefined);
+    const asked = sendMessage.mock.calls.length;
+    const editReply = vi.fn().mockResolvedValue(undefined);
     await codeCommand.execute({
       user: { id: userId, username: 'alice' },
       client: { guilds: { cache: new Map() } },
       options: { getString: () => 'sort a list in Python' },
-      reply,
       deferReply: vi.fn().mockResolvedValue(undefined),
-      editReply: vi.fn().mockResolvedValue(undefined),
+      editReply,
     } as never);
-    return reply.mock.calls[0]?.[0].content;
+    expect(editReply).toHaveBeenCalledTimes(1);
+    return sendMessage.mock.calls.length === asked ? editReply.mock.calls[0][0].content : undefined;
   }
 
   let messages = 0;
