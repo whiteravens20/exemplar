@@ -7,6 +7,7 @@ import type { SlashCommand } from '../types/discord.js';
 import configManager from '../config/config.js';
 import logger from '../utils/logger.js';
 import N8NClient from '../utils/n8n-client.js';
+import { assistantLimiter } from '../utils/rate-limiter.js';
 import { splitMessage } from '../utils/message-splitter.js';
 import { estimateTokens } from '../utils/token-estimator.js';
 import { t } from '../utils/i18n.js';
@@ -48,6 +49,19 @@ const command: SlashCommand = {
       await interaction.reply({
         content: t('commands.code.empty'),
         flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const rateLimit = await assistantLimiter.checkLimit(interaction.user.id);
+    if (!rateLimit.allowed) {
+      await interaction.reply({
+        content: t('assistant.rateLimited', { count: rateLimit.retryAfter ?? 0 }),
+        flags: MessageFlags.Ephemeral,
+      });
+      logger.warn('Rate limit exceeded', {
+        userId: interaction.user.id,
+        retryAfter: rateLimit.retryAfter,
       });
       return;
     }

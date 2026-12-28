@@ -238,7 +238,7 @@ Edit `src/locales/<language>.json` ([I18N.md](I18N.md)). `HARDCODED_MENTION_RESP
 
 ## Limits and timings
 
-- **Rate limit**: five messages a minute per member, kept in the database
+- **Rate limit**: five messages a minute per member, `/code` included, kept in the database
 - **n8n timeout**: two minutes for the assistant, five minutes for AI moderation
 - **AI moderation**: at most `AI_MOD_MAX_CONCURRENT` requests at once (two by default); the rest wait
 - **Status**: the bot's activity status changes every five minutes

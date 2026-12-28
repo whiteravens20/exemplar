@@ -186,4 +186,7 @@ class RateLimiter {
   }
 }
 
+/** What a member may ask the assistant in a minute, by DM and with /code together. */
+export const assistantLimiter = new RateLimiter(5, 60 * 1000);
+
 export default RateLimiter;
