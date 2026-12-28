@@ -111,10 +111,10 @@ exemplar/
     │   ├── messageCreate.ts   # Messages and DMs
     │   ├── interactionCreate.ts  # Slash commands and autocomplete
     │   ├── messageReactionAdd.ts messageReactionRemove.ts  # Reaction roles
-    │   ├── messageDelete.ts guildRoleDelete.ts  # Reaction-role cleanup
+    │   ├── messageDelete.ts messageDeleteBulk.ts guildRoleDelete.ts  # Reaction-role cleanup
     │   ├── guildMemberAdd.ts guildMemberRemove.ts  # Members who join and leave: the staff log and the welcome DM
     │   ├── guildAuditLogEntryCreate.ts  # What staff, other bots and AutoMod do, for the staff log
-    │   ├── guildAvailable.ts  # The member list, so departures show roles and join date
+    │   ├── guildAvailable.ts  # The member list, so departures show roles and join date, and the reaction-role check a start without the server put off
     │   └── error.ts           # Error handling
     │
     ├── utils/                 # Utilities
@@ -151,7 +151,7 @@ exemplar/
 
 A message in a server channel reaches `src/events/messageCreate.ts`. When AI moderation is on and the channel is enrolled, the message goes to `src/utils/ai-moderation.ts` first, which queues it for the moderation workflow and carries out the verdict through the action layer. If the message mentions the bot, the bot answers with the mention response.
 
-A DM takes the other branch of the same handler. The member's role, the rate limit and the length are checked there; the recent conversation comes from the conversation repository, and the message goes to n8n through `src/utils/n8n-client.ts`, which retries a call that got no answer or a server error. When the call fails for good, the handler tells the member which kind of failure it was. The answer is split by `src/utils/message-splitter.ts`, sent back, and saved with the analytics.
+A DM takes the other branch of the same handler. The member's role, the rate limit and the length are checked there; the recent conversation comes from the conversation repository, and the message goes to n8n through `src/utils/n8n-client.ts`, which retries a call that got no answer or a server error, but not one that timed out. When the call fails for good, the handler tells the member which kind of failure it was. The answer is split by `src/utils/message-splitter.ts`, sent back, and saved with the analytics.
 
 A slash command reaches `src/events/interactionCreate.ts`, which runs it only in a DM and hands it to its module in `src/slashcommands/`. A moderation command checks the moderator's permission and the role hierarchy in `src/slashcommands/shared.ts`, then acts through `src/utils/moderation-actions.ts`, the same layer AI moderation uses: it DMs the member where the action calls for it, acts on the server and writes the entry to the mod-log channel and the dashboard's event log.
 
@@ -238,7 +238,7 @@ Edit `src/locales/<language>.json` ([I18N.md](I18N.md)). `HARDCODED_MENTION_RESP
 
 ## Limits and timings
 
-- **Rate limit**: five messages a minute per member, kept in the database
+- **Rate limit**: five messages a minute per member, `/code` included, kept in the database
 - **n8n timeout**: two minutes for the assistant, five minutes for AI moderation
 - **AI moderation**: at most `AI_MOD_MAX_CONCURRENT` requests at once (two by default); the rest wait
 - **Status**: the bot's activity status changes every five minutes

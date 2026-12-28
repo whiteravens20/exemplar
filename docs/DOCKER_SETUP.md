@@ -138,7 +138,7 @@ The Dockerfile uses a multi-stage build process:
 
 - **Non-Root User**: Bot runs as `nodejs` user (UID 1001) for security
 - **No New Privileges**: Container cannot escalate privileges
-- **Minimal Capabilities**: Only required capabilities are allowed
+- **Minimal Capabilities**: The bot has none; the database container starts with the five that its start script needs
 - **Read-Only Root Filesystem**: Reduced attack surface
 - **dumb-init**: Proper signal handling for graceful shutdown
 

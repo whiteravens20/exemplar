@@ -183,7 +183,7 @@ function messageLink(row: ReactionRoleRow): string {
 }
 
 /** As many whole items as fit in one embed field. */
-function fitField(items: string[]): string {
+export function fitField(items: string[]): string {
   let out = '';
   for (const item of items) {
     const next = out ? `${out} ${item}` : item;

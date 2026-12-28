@@ -74,7 +74,7 @@ A DM to the assistant can be up to 4000 characters. Discord limits a message to 
 
 ### How often can I write?
 
-Five messages a minute per member. The bot says how long to wait.
+Five messages a minute per member, `/code` included. The bot says how long to wait.
 
 ## Moderation
 

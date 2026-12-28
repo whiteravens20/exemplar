@@ -16,6 +16,7 @@ import {
   getConfiguredGuild,
   resolveInvokingMember,
   checkBasePermissions,
+  type ActionResult,
   type Actor,
 } from '../utils/moderation-actions.js';
 import type { CommandContext } from '../types/discord.js';
@@ -106,6 +107,28 @@ export async function resolveModerationContext(
     targetUser,
     targetMember,
   };
+}
+
+/**
+ * Carry out a moderation action and answer with what came of it. Discord takes a
+ * first answer for three seconds, and an action can wait longer than that: for
+ * the DM to the member and for its own entry in the mod-log, which comes after
+ * those of everybody who is joining at the moment.
+ */
+export async function answerWithAction(
+  interaction: ChatInputCommandInteraction,
+  action: () => Promise<ActionResult>
+): Promise<void> {
+  await interaction.deferReply();
+  const result = await action();
+  if (result.success && result.embed) {
+    const embeds = [result.embed, result.autoMute?.embed, result.autoBan?.embed];
+    await interaction.editReply({ embeds: embeds.filter((embed) => embed !== undefined) });
+  } else {
+    await interaction.editReply({
+      content: result.content ?? t('errors.operationFailed'),
+    });
+  }
 }
 
 // ── DM utility/admin command access ──────────────────────────────────────────

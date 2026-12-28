@@ -1,6 +1,8 @@
 import {
   EmbedBuilder,
   ChannelType,
+  DiscordAPIError,
+  RESTJSONErrorCodes,
   type Client,
   type Guild,
   type GuildMember,
@@ -57,6 +59,12 @@ interface ModLogDescriptor {
   severity: ModerationSeverity;
 }
 
+/** Somebody an entry names. Without a name from Discord the ID stands for it. */
+interface Named {
+  id: string;
+  tag: string | null;
+}
+
 export interface ActionResult {
   success: boolean;
   /** Plain-text message — used for failures / denials. */
@@ -67,6 +75,10 @@ export interface ActionResult {
   autoBan?: ActionResult;
   /** Set when the escalation ladder auto-muted the user as part of this warn. */
   autoMute?: ActionResult;
+  /** What should have followed from this warn and could not be carried out. */
+  failedStep?: { name: string; problem: string };
+  /** When a timeout that was set ends, epoch ms. */
+  mutedUntil?: number;
 }
 
 const MAX_TIMEOUT_MS = 28 * 24 * 60 * 60 * 1000;
@@ -103,6 +115,11 @@ export function formatDuration(ms: number): string {
   return `${seconds}s`;
 }
 
+/** Whether Discord takes a timeout of this length: more than nothing, up to 28 days. */
+export function isTimeoutLength(durationMs: number | null): durationMs is number {
+  return durationMs !== null && durationMs > 0 && durationMs <= MAX_TIMEOUT_MS;
+}
+
 // ── Guild / member resolution ────────────────────────────────────────────────
 
 /** Resolve the single configured server (`DISCORD_SERVER_ID`). */
@@ -117,6 +134,34 @@ export async function resolveInvokingMember(
   userId: string
 ): Promise<GuildMember | null> {
   return guild.members.fetch(userId).catch(() => null);
+}
+
+/** What Discord answers for somebody who is not on the server. */
+const NOT_A_MEMBER = new Set<unknown>([
+  RESTJSONErrorCodes.UnknownMember,
+  RESTJSONErrorCodes.UnknownUser,
+]);
+
+/**
+ * The member, or null when they are not on the server. Throws when Discord does
+ * not say, for a caller that would otherwise take a lost request for somebody
+ * who has left.
+ */
+export async function fetchMember(
+  guild: Guild,
+  userId: string
+): Promise<GuildMember | null> {
+  try {
+    return await guild.members.fetch(userId);
+  } catch (error) {
+    if (error instanceof DiscordAPIError && NOT_A_MEMBER.has(error.code)) return null;
+    throw error;
+  }
+}
+
+/** When the member's timeout ends, epoch ms. Discord keeps the end of one that is over. */
+export function timeoutEnd(member: GuildMember): number {
+  return member.communicationDisabledUntilTimestamp ?? 0;
 }
 
 // ── Validation helpers ───────────────────────────────────────────────────────
@@ -161,7 +206,7 @@ export function checkBasePermissions(
 async function sendModLog(
   guild: Guild,
   descriptor: ModLogDescriptor,
-  target: User,
+  target: Named,
   reason: string,
   actor: Actor,
   extra?: { metadata?: Record<string, unknown> }
@@ -196,7 +241,7 @@ async function sendModLog(
       .addFields(
         {
           name: t('moderation.fields.user'),
-          value: `${target.tag} (${target.id})`,
+          value: `${target.tag ?? target.id} (${target.id})`,
           inline: true,
         },
         { name: t('moderation.fields.moderator'), value: actor.label, inline: true },
@@ -216,7 +261,7 @@ async function sendModLog(
 
 export function buildModEmbed(
   action: string,
-  target: User,
+  target: Named,
   reason: string,
   color: number,
   extraFields?: { name: string; value: string; inline?: boolean }[]
@@ -227,7 +272,7 @@ export function buildModEmbed(
     .addFields(
       {
         name: t('moderation.fields.user'),
-        value: `${target.tag} (${target.id})`,
+        value: `${target.tag ?? target.id} (${target.id})`,
         inline: true,
       },
       {
@@ -394,26 +439,9 @@ export async function applyUnban(
   userId: string,
   actor: Actor
 ): Promise<ActionResult> {
+  const done = t('moderation.unban.done');
   try {
-    const done = t('moderation.unban.done');
     await guild.bans.remove(userId, done);
-    const user = await guild.client.users.fetch(userId);
-    await sendModLog(
-      guild,
-      {
-        title: t('moderation.unban.logTitle'),
-        eventType: 'unban',
-        action: 'unban',
-        severity: 'info',
-      },
-      user,
-      done,
-      actor
-    );
-    return {
-      success: true,
-      embed: buildModEmbed(done, user, done, 0x2ecc71),
-    };
   } catch (error) {
     logger.warn('Unban failed', { userId, error: (error as Error).message });
     return {
@@ -421,6 +449,25 @@ export async function applyUnban(
       content: t('moderation.unban.failed'),
     };
   }
+  // The ban is lifted by now, so a name that cannot be had is no failure.
+  const user = await guild.client.users.fetch(userId).catch(() => null);
+  const target: Named = { id: userId, tag: user?.tag ?? null };
+  await sendModLog(
+    guild,
+    {
+      title: t('moderation.unban.logTitle'),
+      eventType: 'unban',
+      action: 'unban',
+      severity: 'info',
+    },
+    target,
+    done,
+    actor
+  );
+  return {
+    success: true,
+    embed: buildModEmbed(done, target, done, 0x2ecc71),
+  };
 }
 
 export async function applyTimeout(
@@ -432,7 +479,7 @@ export async function applyTimeout(
   if (!target.moderatable) {
     return { success: false, content: t('moderation.mute.cannot') };
   }
-  if (durationMs <= 0 || durationMs > MAX_TIMEOUT_MS) {
+  if (!isTimeoutLength(durationMs)) {
     return { success: false, content: t('moderation.mute.tooLong') };
   }
   const expiresUnix = Math.floor((Date.now() + durationMs) / 1000);
@@ -447,6 +494,7 @@ export async function applyTimeout(
       { name: t('moderation.fields.expires'), value: `<t:${expiresUnix}:R>` },
     ]
   );
+  const mutedUntil = Date.now() + durationMs;
   try {
     await target.timeout(durationMs, reason);
   } catch (error) {
@@ -456,6 +504,9 @@ export async function applyTimeout(
       content: t('moderation.mute.failed', { error: (error as Error).message }),
     };
   }
+  // It took the place of an automatic one, if there was one; what the
+  // escalation ladder mutes, it records itself.
+  await aiModMuteRepo.delete(target.id);
   await sendModLog(
     target.guild,
     {
@@ -471,6 +522,7 @@ export async function applyTimeout(
   );
   return {
     success: true,
+    mutedUntil,
     embed: buildModEmbed(t('moderation.mute.done'), target.user, reason, 0x9b59b6, [
       {
         name: t('moderation.fields.duration'),
@@ -494,7 +546,7 @@ export async function applyUntimeout(
   if (!target.moderatable) {
     return { success: false, content: t('moderation.unmute.cannot') };
   }
-  if (!target.communicationDisabledUntil) {
+  if (timeoutEnd(target) <= Date.now()) {
     return { success: false, content: t('moderation.unmute.notMuted') };
   }
   try {
@@ -506,6 +558,8 @@ export async function applyUntimeout(
       content: t('moderation.unmute.failed', { error: (error as Error).message }),
     };
   }
+  // The reconciliation job would put an automatic mute on again.
+  await aiModMuteRepo.delete(target.id);
   const done = t('moderation.unmute.done');
   await sendModLog(
     target.guild,
@@ -575,17 +629,14 @@ export async function applyWarn(
     actor
   );
 
-  const result: ActionResult = {
-    success: true,
-    embed: buildModEmbed(t('moderation.warn.done'), target, reason, 0xffaa00, [
-      {
-        name: t('moderation.fields.activeWarnings'),
-        value: `${activeWarnings}`,
-        inline: true,
-      },
-      dmStatusField(dmSent),
-    ]),
-  };
+  const embed = buildModEmbed(t('moderation.warn.done'), target, reason, 0xffaa00, [
+    {
+      name: t('moderation.fields.activeWarnings'),
+      value: `${activeWarnings}`,
+      inline: true,
+    },
+    dmStatusField(dmSent),
+  ]);
 
   // Escalation ladder — runs for every warn regardless of source. AI and human
   // warns share the same warnings table; the threshold queries don't filter by
@@ -596,8 +647,22 @@ export async function applyWarn(
     actor,
     activeWarnings
   );
-  if (escalation.autoBan) result.autoBan = escalation.autoBan;
-  if (escalation.autoMute) result.autoMute = escalation.autoMute;
+  const result: ActionResult = { success: true, embed, ...escalation };
+
+  const step = escalation.autoBan ?? escalation.autoMute;
+  if (step && !step.success) {
+    // It has no embed of its own, so the warning's tells the moderator.
+    result.failedStep = {
+      name: escalation.autoBan
+        ? t('moderation.fields.autoBan')
+        : t('moderation.fields.autoMute'),
+      problem: step.content ?? t('errors.operationFailed'),
+    };
+    embed.addFields({
+      name: result.failedStep.name,
+      value: result.failedStep.problem.slice(0, 1024),
+    });
+  }
 
   return result;
 }
@@ -627,13 +692,25 @@ async function runEscalationLadder(
   }
 
   if (activeWarnings >= warnMuteThreshold) {
-    const autoMute = await reconcileMuteForUser(
-      guild,
-      target,
-      actor,
-      activeWarnings
-    );
-    if (autoMute) return { autoMute };
+    try {
+      const autoMute = await reconcileMuteForUser(
+        guild,
+        target,
+        actor,
+        activeWarnings
+      );
+      if (autoMute) return { autoMute };
+    } catch (error) {
+      // The warning is saved and announced by now; only the mute is missing.
+      const { message } = error as Error;
+      logger.error('Auto-mute failed', { targetId: target.id, error: message });
+      return {
+        autoMute: {
+          success: false,
+          content: t('moderation.autoMute.failed', { error: message }),
+        },
+      };
+    }
   }
 
   return {};
@@ -649,6 +726,7 @@ async function autoBanForThreshold(
   const escalatedActor: Actor = {
     id: actor.id,
     label: t('moderation.autoBan.actor', { actor: actor.label }),
+    type: actor.type,
   };
 
   const member = await resolveInvokingMember(guild, target.id);
@@ -705,8 +783,10 @@ async function autoBanForThreshold(
  * maximum. Records the mute in `ai_mod_active_mutes` so the reconciliation
  * job can lift or extend it as warnings come and go.
  *
- * Returns the timeout `ActionResult` on success, or null if the user is not in
- * the guild / has fewer than threshold active warnings.
+ * Returns the `ActionResult` of the timeout, or null when there is nothing to
+ * do: the user is not in the guild, has fewer than threshold active warnings,
+ * or is timed out for longer already. Throws when Discord or the database does
+ * not say.
  */
 export async function reconcileMuteForUser(
   guild: Guild,
@@ -722,19 +802,22 @@ export async function reconcileMuteForUser(
   );
   if (!oldestExpiry) return null;
 
+  const member = await fetchMember(guild, target.id);
+  if (!member) return null;
+
   const now = Date.now();
   const capExpiry = now + MAX_TIMEOUT_MS;
   const expiresAt = Math.min(oldestExpiry.getTime(), capExpiry);
   const durationMs = expiresAt - now;
   if (durationMs <= 0) return null;
-
-  const member = await resolveInvokingMember(guild, target.id);
-  if (!member) return null;
+  // Applied or extended, never shortened: a longer one was set by a person.
+  if (timeoutEnd(member) >= expiresAt) return null;
 
   const reason = t('moderation.autoMute.reason', { count: activeCount });
   const escalatedActor: Actor = {
     id: actor.id,
     label: t('moderation.autoMute.actor', { actor: actor.label }),
+    type: actor.type,
   };
 
   const result = await applyTimeout(
@@ -745,7 +828,8 @@ export async function reconcileMuteForUser(
   );
 
   if (result.success) {
-    await aiModMuteRepo.upsert(target.id, new Date(expiresAt));
+    // The end Discord was given: the notice to the member went out before it.
+    await aiModMuteRepo.upsert(target.id, new Date(result.mutedUntil ?? expiresAt));
   }
 
   return result;

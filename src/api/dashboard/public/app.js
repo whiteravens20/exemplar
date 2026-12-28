@@ -54,6 +54,11 @@ function t(key, vars = {}) {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 }
 
+// In place of what could not be loaded: an empty page would say that nothing happened.
+function loadFailed(error) {
+  return el('p', { class: 'muted', text: t('loadFailed', { error: error.message }) });
+}
+
 // Display name of a stored value (event type, severity, source, action).
 function label(group, value) {
   return strings[group + '.' + value] ?? value;
@@ -134,10 +139,15 @@ const SEV_COLORS = { info: '#4f93ce', low: '#4caf78', medium: '#d9a334', high: '
 async function loadOverview() {
   const days = $('#stats-days').value;
   let stats;
-  try { stats = await api('/api/stats?days=' + encodeURIComponent(days)); }
-  catch { return; }
-
   const cards = $('#stat-cards');
+  try { stats = await api('/api/stats?days=' + encodeURIComponent(days)); }
+  catch (e) {
+    for (const id of ['chart-type', 'chart-severity', 'chart-actor', 'chart-daily', 'top-targets']) clear($('#' + id));
+    clear(cards);
+    cards.appendChild(loadFailed(e));
+    return;
+  }
+
   clear(cards);
   const totalAi = stats.byActorType.ai || 0;
   const totalHuman = stats.byActorType.human || 0;
@@ -199,11 +209,15 @@ function actionText(action) { return action ? label('actions', action) : '—'; 
 
 async function loadLogs() {
   let page;
+  const tbody = $('#logs-table').querySelector('tbody');
   try { page = await api('/api/logs?' + filterParams().toString()); }
-  catch { return; }
+  catch (e) {
+    clear(tbody);
+    $('#logs-meta').replaceChildren(loadFailed(e));
+    return;
+  }
 
   $('#logs-meta').textContent = t('logs.meta', { shown: page.rows.length, total: page.total });
-  const tbody = $('#logs-table').querySelector('tbody');
   clear(tbody);
   for (const r of page.rows) {
     const tr = el('tr', { onclick: () => openDrawer(r.id) },
@@ -234,9 +248,14 @@ function field(caption, value) {
 
 async function openDrawer(id) {
   let r;
-  try { r = await api('/api/logs/' + encodeURIComponent(id)); }
-  catch { return; }
   const body = $('#drawer-body');
+  try { r = await api('/api/logs/' + encodeURIComponent(id)); }
+  catch (e) {
+    clear(body);
+    body.appendChild(loadFailed(e));
+    $('#drawer').classList.remove('hidden');
+    return;
+  }
   clear(body);
   // field() is null for an empty value, and most entries lack one: an action
   // run from a DM has no channel.

@@ -52,7 +52,7 @@ const command: SlashCommand = {
       return;
     }
 
-    const deletedCount = await conversationRepo.flushAllConversations();
+    const deletedCount = await conversationRepo.flushAll();
     if (deletedCount === null) {
       await interaction.reply({
         content: t('errors.operationFailed'),
@@ -60,7 +60,6 @@ const command: SlashCommand = {
       });
       return;
     }
-    await db.query('TRUNCATE rate_limits, message_stats, command_usage');
 
     await analyticsRepo
       .logCommand(interaction.user.id, interaction.user.username, 'flushdb', true, true)

@@ -60,7 +60,6 @@ export interface ModerationConfig {
 
 export interface LoggingConfig {
   level: string;
-  dir: string;
 }
 
 export interface DatabaseConfig {
@@ -93,8 +92,7 @@ export interface DashboardConfig {
   sessionSecret: string;
   /**
    * Roles permitted to view the dashboard, in addition to guild owner and
-   * members holding Administrator/ManageGuild. Falls back to
-   * `moderation.allowedRoles` when unset.
+   * members holding Administrator/ManageGuild. Empty = nobody else.
    */
   allowedRoles: string[];
   /** Send session cookies with the `Secure` attribute (required behind HTTPS). */

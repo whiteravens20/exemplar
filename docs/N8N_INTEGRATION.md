@@ -105,7 +105,7 @@ The bot classifies n8n failures and shows the user a matching message (the `assi
 | Backend unavailable | n8n is down or `N8N_WORKFLOW_URL` points at the wrong host |
 | Workflow not found (404) | The workflow isn't active, or the URL is the test URL instead of the production one |
 | Authentication failed (401/403) | `N8N_API_KEY` doesn't match the webhook's Header Auth credential |
-| Timeout | The workflow took longer than the client timeout (120 s, `src/utils/n8n-client.ts`); common with a cold local model |
+| Timeout | The workflow took longer than the client timeout (120 s, `src/utils/n8n-client.ts`), or than a proxy in front of n8n waits (it answers 504, Cloudflare 524); common with a cold local model |
 | Missing `response` field | The workflow responded without a `response` key |
 | Assistant never uses web search, or says it failed | SearXNG returns 429 or 403 to n8n; see [SearXNG for web search](#searxng-for-web-search) |
 

@@ -1,7 +1,7 @@
 import { Events, ChannelType, type Message } from 'discord.js';
 import logger from '../utils/logger.js';
 import N8NClient, { redactWebhookUrl } from '../utils/n8n-client.js';
-import RateLimiter from '../utils/rate-limiter.js';
+import { assistantLimiter } from '../utils/rate-limiter.js';
 import { hasPermission } from '../utils/permissions.js';
 import * as aiModeration from '../utils/ai-moderation.js';
 import configManager from '../config/config.js';
@@ -17,11 +17,8 @@ const n8nClient = new N8NClient(
   configManager.config.n8n.apiKey
 );
 
-// Rate limiter: 5 messages per minute
-const rateLimiter = new RateLimiter(5, 60000);
-
 // Cleanup old entries every 5 minutes
-setInterval(() => rateLimiter.cleanup(), 5 * 60 * 1000);
+setInterval(() => assistantLimiter.cleanup(), 5 * 60 * 1000);
 
 // Constants
 const MAX_MESSAGE_LENGTH = 4000;
@@ -105,23 +102,22 @@ const event: BotEvent = {
 
     // Handle bot mentions in public channels
     if (
-      message.content.includes(botMention) ||
-      message.content.includes(botNicknameMention) ||
-      (botRoleMention !== null && message.content.includes(botRoleMention))
+      message.channel.type !== ChannelType.DM &&
+      (message.content.includes(botMention) ||
+        message.content.includes(botNicknameMention) ||
+        (botRoleMention !== null && message.content.includes(botRoleMention)))
     ) {
-      if (message.channel.type !== ChannelType.DM) {
-        try {
-          await message.reply({
-            content: configManager.config.bot.mentionResponse,
-          });
-          logger.info('✅ Sent mention response', {
-            userId: message.author.id,
-          });
-        } catch (error) {
-          logger.error('Error sending mention response', {
-            error: (error as Error).message,
-          });
-        }
+      try {
+        await message.reply({
+          content: configManager.config.bot.mentionResponse,
+        });
+        logger.info('✅ Sent mention response', {
+          userId: message.author.id,
+        });
+      } catch (error) {
+        logger.error('Error sending mention response', {
+          error: (error as Error).message,
+        });
       }
       return;
     }
@@ -161,7 +157,7 @@ const event: BotEvent = {
         }
 
         // Check rate limit
-        const rateLimit = await rateLimiter.checkLimit(message.author.id);
+        const rateLimit = await assistantLimiter.checkLimit(message.author.id);
         if (!rateLimit.allowed) {
           await message.reply({
             content: t('assistant.rateLimited', { count: rateLimit.retryAfter ?? 0 }),

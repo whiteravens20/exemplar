@@ -11,6 +11,7 @@ import {
   withAppAvailability,
   resolveGuildInvoker,
   actorFromInteraction,
+  answerWithAction,
 } from './shared.js';
 
 const command: SlashCommand = {
@@ -50,16 +51,9 @@ const command: SlashCommand = {
       return;
     }
 
-    const result = await applyUnban(base.guild, userId, actorFromInteraction(interaction));
-
-    if (result.success && result.embed) {
-      await interaction.reply({ embeds: [result.embed] });
-    } else {
-      await interaction.reply({
-        content: result.content ?? t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
-    }
+    await answerWithAction(interaction, () =>
+      applyUnban(base.guild, userId, actorFromInteraction(interaction))
+    );
   },
 };
 

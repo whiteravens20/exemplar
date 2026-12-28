@@ -126,34 +126,39 @@ class ConversationRepository {
   }
 
   /**
-   * Flush all conversations (admin operation). Returns the number of rows
-   * deleted, or null when nothing could be flushed.
+   * Clear what /flushdb clears: the conversations, the bot's own and those n8n
+   * keeps in this database, the rate limits and the statistics. All of it or
+   * nothing. Returns the number of conversation rows deleted, or null when
+   * nothing could be flushed.
    */
-  async flushAllConversations(): Promise<number | null> {
+  async flushAll(): Promise<number | null> {
     if (!db.isAvailable()) {
-      logger.warn('Database unavailable, cannot flush all conversations');
+      logger.warn('Database unavailable, cannot flush the database');
       return null;
     }
 
     try {
       const hasN8nMemory = await this.hasN8nMemory();
-      const countResult = await db.query<{
-        bot_count: string;
-        n8n_count: string;
-      }>(
-        hasN8nMemory
-          ? 'SELECT (SELECT COUNT(*) FROM conversations) as bot_count, (SELECT COUNT(*) FROM n8n_chat_histories) as n8n_count'
-          : 'SELECT COUNT(*) as bot_count, 0::bigint as n8n_count FROM conversations'
-      );
-      const counts = countResult.rows[0];
-
-      await db.query('TRUNCATE conversations');
-      if (hasN8nMemory) await db.query('TRUNCATE n8n_chat_histories');
+      const counts = await db.transaction(async (client) => {
+        const result = await client.query<{
+          bot_count: string;
+          n8n_count: string;
+        }>(
+          hasN8nMemory
+            ? 'SELECT (SELECT COUNT(*) FROM conversations) as bot_count, (SELECT COUNT(*) FROM n8n_chat_histories) as n8n_count'
+            : 'SELECT COUNT(*) as bot_count, 0::bigint as n8n_count FROM conversations'
+        );
+        await client.query(
+          'TRUNCATE conversations, rate_limits, message_stats, command_usage' +
+            (hasN8nMemory ? ', n8n_chat_histories' : '')
+        );
+        return result.rows[0];
+      });
 
       const totalDeleted =
         parseInt(counts.bot_count) + parseInt(counts.n8n_count);
 
-      logger.warn('All conversations and n8n memory flushed', {
+      logger.warn('Conversations, n8n memory, rate limits and statistics flushed', {
         operation: 'admin_flush_all',
         botConversations: counts.bot_count,
         n8nMemory: counts.n8n_count,
@@ -162,7 +167,7 @@ class ConversationRepository {
 
       return totalDeleted;
     } catch (error) {
-      logger.error('Failed to flush all conversations', {
+      logger.error('Failed to flush the database', {
         error: (error as Error).message,
       });
       return null;

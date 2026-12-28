@@ -127,7 +127,9 @@ with no binding is dismissed without a database query or an API call.
 At startup the bot fetches each bound message once and drops bindings whose
 message, channel or role no longer exists. When it cannot tell, for example
 because it lost access to a channel, it keeps the binding and logs a warning.
-While running, deleting a bound message or role deletes its bindings.
+When Discord cannot send the server's data at startup, the check waits until it
+comes. While running, deleting a bound message or role deletes its bindings, and
+so does a purge or a ban that takes the message along.
 
 ## Staff log
 

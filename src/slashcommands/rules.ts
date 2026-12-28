@@ -10,6 +10,19 @@ import logger from '../utils/logger.js';
 import { t } from '../utils/i18n.js';
 import { withAppAvailability } from './shared.js';
 
+/** Discord's limit for the description of an embed. */
+const RULES_TEXT_MAX = 4096;
+
+/** Say at startup when the rules are longer than Discord takes. */
+export function checkRulesText(): void {
+  const { length } = configManager.config.bot.rulesText.trim();
+  if (length > RULES_TEXT_MAX) {
+    logger.warn(
+      `RULES_TEXT has ${length} characters and Discord takes ${RULES_TEXT_MAX}; /rules cuts off the rest`
+    );
+  }
+}
+
 function rulesMessage(): BaseMessageOptions {
   // Human-facing rules from the RULES_TEXT env var. This is intentionally
   // separate from MOD_RULES_TEXT (the AI's rulebook): a pointer + Discord link
@@ -18,7 +31,11 @@ function rulesMessage(): BaseMessageOptions {
   const embed = new EmbedBuilder()
     .setColor(0x0099ff)
     .setTitle(t('commands.rules.title'))
-    .setDescription(rulesText || t('commands.rules.notConfigured'))
+    .setDescription(
+      rulesText.length > RULES_TEXT_MAX
+        ? `${rulesText.slice(0, RULES_TEXT_MAX - 1)}…`
+        : rulesText || t('commands.rules.notConfigured')
+    )
     .setTimestamp();
   return { embeds: [embed] };
 }

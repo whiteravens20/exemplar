@@ -5,7 +5,7 @@ import express, {
   type Response,
   type NextFunction,
 } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import type { Server } from 'node:http';
 import type { Client } from 'discord.js';
 import logger from '../../utils/logger.js';
@@ -370,6 +370,22 @@ class DashboardServer {
     this.app.use((_req, res) => {
       res.status(404).json({ error: 'Not found' });
     });
+
+    // Express's own answer to an error would carry its stack trace.
+    this.app.use(
+      (error: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+        if (res.headersSent) {
+          next(error);
+          return;
+        }
+        if (error.status && error.status < 500) {
+          res.status(error.status).json({ error: 'Bad request' });
+          return;
+        }
+        logger.error('Dashboard request failed', { path: req.path, error: error.message });
+        res.status(500).json({ error: 'Internal error' });
+      }
+    );
   }
 
   // ── Handlers ──────────────────────────────────────────────────────────────
@@ -465,7 +481,10 @@ class DashboardServer {
   start(): Promise<void> {
     const port = configManager.config.dashboard.port;
     return new Promise((resolve, reject) => {
-      this.server = this.app.listen(port, () => {
+      this.server = this.app.listen(port, (error?: Error) => {
+        // Express calls this for a server that could not listen, too; the
+        // listener below deals with that.
+        if (error) return;
         logger.info('Dashboard server started', {
           port,
           url: configManager.config.dashboard.publicBaseUrl,

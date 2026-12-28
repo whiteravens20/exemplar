@@ -54,6 +54,8 @@ class ReactionRoleManager {
   private readonly index = new ReactionRoleIndex();
   private readonly queue = new KeyedQueue();
   private readonly cooldown = new Cooldown(REACTION_COMMAND_COOLDOWN_MS);
+  /** Loaded while Discord could not send the server, and not checked since. */
+  private unchecked = false;
 
   /** Load the bindings and drop those whose message or role is gone. */
   async load(client: Client): Promise<void> {
@@ -64,8 +66,24 @@ class ReactionRoleManager {
     }
     const rows = await reactionRoleRepo.findAll(guild.id);
     this.index.replace(rows);
+    // Until the server comes it has no roles, and none can be told to be gone.
+    this.unchecked = guild.available === false;
+    if (this.unchecked) {
+      logger.warn('Reaction roles loaded but not checked: the server is unavailable', {
+        bindings: this.index.size,
+      });
+      return;
+    }
     await this.prune(guild, rows);
     logger.info('Reaction roles loaded', { bindings: this.index.size });
+  }
+
+  /** Check the bindings when the server comes, if they were loaded without it. */
+  async serverAvailable(guild: Guild): Promise<void> {
+    if (!this.unchecked) return;
+    this.unchecked = false;
+    await this.prune(guild, this.index.all());
+    logger.info('Reaction roles checked', { bindings: this.index.size });
   }
 
   /** Fetch every bound message once, forgetting deleted messages and roles. */
