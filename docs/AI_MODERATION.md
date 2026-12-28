@@ -357,8 +357,9 @@ intent is required for AI moderation.
 Members**, the auto-ban needs **Ban Members**, and a `delete` verdict needs
 **Manage Messages** — the one permission the rest of the bot does not use, so
 add it to the bot's role when you turn AI moderation on. The bot's role also
-has to sit above the members it acts on. When an action fails, the bot posts a
-"could not carry out" entry in the mod-log channel with the reason.
+has to sit above the members it acts on. When an action fails, the auto-mute and
+the auto-ban included, the bot posts a "could not carry out" entry in the mod-log
+channel with the reason. After a `/warn` the moderator reads it in the answer.
 
 ---
 

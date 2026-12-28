@@ -621,17 +621,14 @@ export async function applyWarn(
     actor
   );
 
-  const result: ActionResult = {
-    success: true,
-    embed: buildModEmbed(t('moderation.warn.done'), target, reason, 0xffaa00, [
-      {
-        name: t('moderation.fields.activeWarnings'),
-        value: `${activeWarnings}`,
-        inline: true,
-      },
-      dmStatusField(dmSent),
-    ]),
-  };
+  const embed = buildModEmbed(t('moderation.warn.done'), target, reason, 0xffaa00, [
+    {
+      name: t('moderation.fields.activeWarnings'),
+      value: `${activeWarnings}`,
+      inline: true,
+    },
+    dmStatusField(dmSent),
+  ]);
 
   // Escalation ladder — runs for every warn regardless of source. AI and human
   // warns share the same warnings table; the threshold queries don't filter by
@@ -642,8 +639,22 @@ export async function applyWarn(
     actor,
     activeWarnings
   );
-  if (escalation.autoBan) result.autoBan = escalation.autoBan;
-  if (escalation.autoMute) result.autoMute = escalation.autoMute;
+  const result: ActionResult = { success: true, embed, ...escalation };
+
+  const step = escalation.autoBan ?? escalation.autoMute;
+  if (step && !step.success) {
+    // It has no embed of its own, so the warning's tells the moderator.
+    result.failedStep = {
+      name: escalation.autoBan
+        ? t('moderation.fields.autoBan')
+        : t('moderation.fields.autoMute'),
+      problem: step.content ?? t('errors.operationFailed'),
+    };
+    embed.addFields({
+      name: result.failedStep.name,
+      value: result.failedStep.problem.slice(0, 1024),
+    });
+  }
 
   return result;
 }
@@ -673,13 +684,25 @@ async function runEscalationLadder(
   }
 
   if (activeWarnings >= warnMuteThreshold) {
-    const autoMute = await reconcileMuteForUser(
-      guild,
-      target,
-      actor,
-      activeWarnings
-    );
-    if (autoMute) return { autoMute };
+    try {
+      const autoMute = await reconcileMuteForUser(
+        guild,
+        target,
+        actor,
+        activeWarnings
+      );
+      if (autoMute) return { autoMute };
+    } catch (error) {
+      // The warning is saved and announced by now; only the mute is missing.
+      const { message } = error as Error;
+      logger.error('Auto-mute failed', { targetId: target.id, error: message });
+      return {
+        autoMute: {
+          success: false,
+          content: t('moderation.autoMute.failed', { error: message }),
+        },
+      };
+    }
   }
 
   return {};

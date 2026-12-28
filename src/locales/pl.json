@@ -268,7 +268,9 @@
       "content": "Treść",
       "dm": "DM",
       "activeWarnings": "Aktywne ostrzeżenia",
-      "problem": "Problem"
+      "problem": "Problem",
+      "autoMute": "Automatyczne wyciszenie",
+      "autoBan": "Automatyczny ban"
     },
     "errors": {
       "selfAction": "❌ Nie możesz wykonać tej akcji na sobie.",
@@ -332,7 +334,8 @@
       "reason_one": "Automatyczne wyciszenie: {{count}} aktywne ostrzeżenie",
       "reason_few": "Automatyczne wyciszenie: {{count}} aktywne ostrzeżenia",
       "reason_many": "Automatyczne wyciszenie: {{count}} aktywnych ostrzeżeń",
-      "actor": "{{actor}} (automatyczne wyciszenie)"
+      "actor": "{{actor}} (automatyczne wyciszenie)",
+      "failed": "❌ Nie udało się automatycznie wyciszyć użytkownika: {{error}}"
     },
     "delete": {
       "logTitle": "🗑️ Usunięcie wiadomości",
@@ -350,6 +353,7 @@
     "noReason": "_(brak)_",
     "failedTitle": "⚠️ Moderacja AI nie wykonała akcji: {{action}}",
     "failedFooter": "Żadna akcja nie została wykonana. Sprawdź uprawnienia bota i pozycję jego roli.",
+    "stepFailedFooter": "Ostrzeżenie zostało zapisane. Sprawdź uprawnienia bota i pozycję jego roli.",
     "uncheckedTitle": "⚠️ Moderacja AI nie sprawdziła części wiadomości",
     "uncheckedCount": "Niesprawdzone wiadomości",
     "uncheckedFooter": "Workflow moderacji nie odpowiedział. Sprawdź, czy n8n i model są dostępne."
