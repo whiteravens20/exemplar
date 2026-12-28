@@ -102,23 +102,22 @@ const event: BotEvent = {
 
     // Handle bot mentions in public channels
     if (
-      message.content.includes(botMention) ||
-      message.content.includes(botNicknameMention) ||
-      (botRoleMention !== null && message.content.includes(botRoleMention))
+      message.channel.type !== ChannelType.DM &&
+      (message.content.includes(botMention) ||
+        message.content.includes(botNicknameMention) ||
+        (botRoleMention !== null && message.content.includes(botRoleMention)))
     ) {
-      if (message.channel.type !== ChannelType.DM) {
-        try {
-          await message.reply({
-            content: configManager.config.bot.mentionResponse,
-          });
-          logger.info('✅ Sent mention response', {
-            userId: message.author.id,
-          });
-        } catch (error) {
-          logger.error('Error sending mention response', {
-            error: (error as Error).message,
-          });
-        }
+      try {
+        await message.reply({
+          content: configManager.config.bot.mentionResponse,
+        });
+        logger.info('✅ Sent mention response', {
+          userId: message.author.id,
+        });
+      } catch (error) {
+        logger.error('Error sending mention response', {
+          error: (error as Error).message,
+        });
       }
       return;
     }
