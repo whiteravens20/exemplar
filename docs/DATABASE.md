@@ -145,6 +145,7 @@ Located in `migrations/`:
 - `005_dashboard_logs.sql` - Moderation event log for the dashboard
 - `006_reaction_roles.sql` - Reaction-role bindings
 - `007_atomic_get_or_create_user.sql` - `get_or_create_user()` safe under concurrent calls
+- `008_timestamps_with_time_zone.sql` - Times stored with a time zone
 
 ### Creating New Migrations
 
