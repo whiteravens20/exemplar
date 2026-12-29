@@ -43,7 +43,7 @@ What the code guarantees today, and what it deliberately does not protect agains
 - [x] A request times out after 2 minutes for the assistant and 5 minutes for AI moderation
 - [x] A failed request is retried up to 3 times with exponential backoff, and only for errors a retry can help
 - [x] AI moderation sends a limited number of messages at a time (`AI_MOD_MAX_CONCURRENT`)
-- [x] In `shadow` mode AI moderation only posts its verdicts to the mod-log channel: no DM, no database write, no action on Discord
+- [x] In `shadow` mode AI moderation only reports its verdicts, to the mod-log channel and to the log the dashboard reads: no DM, no warning, no action on Discord
 
 ### Dashboard
 

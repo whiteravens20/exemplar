@@ -35,9 +35,10 @@ import type { ModerationSeverity } from '../types/database.js';
  *
  * Modes (env: AI_MODERATION_MODE):
  *   off     — disabled (default).
- *   shadow  — analyse messages but only log the verdict to MOD_LOG_CHANNEL_ID
- *             as a "🤖 [SHADOW]" embed. No DMs, no DB writes, no Discord
- *             actions. Use this to validate verdict quality before enforcing.
+ *   shadow  — analyse messages but only log the verdict: to MOD_LOG_CHANNEL_ID
+ *             as a "🤖 [SHADOW]" embed, and to the event log the dashboard
+ *             reads. No DMs, no Discord actions. Use this to validate verdict
+ *             quality before enforcing.
  *   enforce — dispatch actions for real via moderation-actions. Side effects
  *             are identical to a human moderator running the equivalent
  *             slash command — only the mod-log "Moderator" field differs.
