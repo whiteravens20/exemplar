@@ -41,7 +41,6 @@ describe('the commands /stats counts', () => {
 
     expect(analytics.logCommand).toHaveBeenCalledExactlyOnceWith(
       'user-1',
-      'alice',
       name,
       expect.any(Boolean),
       true
@@ -53,7 +52,6 @@ describe('the commands /stats counts', () => {
 
     expect(analytics.logCommand).toHaveBeenCalledExactlyOnceWith(
       'user-1',
-      'alice',
       'rules',
       false,
       false

@@ -103,7 +103,6 @@ const event: BotEvent = {
     // What /stats counts. It answers false, and does not throw, when it cannot.
     await analyticsRepo.logCommand(
       interaction.user.id,
-      interaction.user.username,
       interaction.commandName,
       ADMIN_COMMANDS.has(interaction.commandName),
       success

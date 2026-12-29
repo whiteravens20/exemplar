@@ -38,11 +38,12 @@ class AnalyticsRepository {
   }
 
   /**
-   * Log a command execution
+   * Log a command execution. Anyone can run a command, also somebody the bot
+   * refuses, so this adds nobody to the users: the row names who ran it only
+   * when the bot knows them already.
    */
   async logCommand(
     discordId: string,
-    username: string,
     commandName: string,
     isAdminCommand: boolean,
     success: boolean
@@ -55,8 +56,8 @@ class AnalyticsRepository {
     try {
       await db.query(
         `INSERT INTO command_usage (user_id, command_name, is_admin_command, success)
-         VALUES (get_or_create_user($1, $2), $3, $4, $5)`,
-        [discordId, username, commandName, isAdminCommand, success]
+         VALUES ((SELECT id FROM users WHERE discord_id = $1), $2, $3, $4)`,
+        [discordId, commandName, isAdminCommand, success]
       );
 
       return true;
