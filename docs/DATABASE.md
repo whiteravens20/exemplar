@@ -215,9 +215,6 @@ import rateLimitRepo from './db/repositories/rate-limit-repository.js';
 // Check and update limit
 const result = await rateLimitRepo.checkAndUpdateLimit(discordId, 5, 60000);
 // Returns: { allowed, remaining, resetAt, current }
-
-// Reset user limit
-await rateLimitRepo.resetUserLimit(discordId);
 ```
 
 #### WarningRepository

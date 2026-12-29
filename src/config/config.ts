@@ -111,10 +111,6 @@ class ConfigManager {
       .filter((role) => role.length > 0);
   }
 
-  getConfig(): BotConfig {
-    return this.config;
-  }
-
   validateRequiredConfig(): boolean {
     const required = [
       'discord.token',
@@ -169,10 +165,6 @@ class ConfigManager {
       return false;
     }
     return true;
-  }
-
-  hasAIAccessRoles(): boolean {
-    return this.config.moderation.allowedRoles.length > 0;
   }
 
   getAllowedRoles(): string[] {
