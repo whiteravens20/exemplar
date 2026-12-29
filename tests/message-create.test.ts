@@ -31,6 +31,7 @@ import conversationRepo from '../src/db/repositories/conversation-repository.js'
 import messageCreate from '../src/events/messageCreate.js';
 import * as aiModeration from '../src/utils/ai-moderation.js';
 import { t } from '../src/utils/i18n.js';
+import logger from '../src/utils/logger.js';
 import { splitMessage } from '../src/utils/message-splitter.js';
 
 const SECOND = 1000;
@@ -381,5 +382,22 @@ describe('the limit of messages', () => {
     await vi.advanceTimersByTimeAsync(60 * 60 * SECOND);
 
     expect(mocks.cleanup).toHaveBeenCalledTimes(12);
+  });
+});
+
+describe('the log', () => {
+  it.each([
+    ['a reply', (text: string) => ({ response: text })],
+    ['an answer without one', (text: string) => ({ text })],
+  ])('has no more than 100 characters of %s', async (_what, data) => {
+    mocks.sendMessage.mockResolvedValue({ success: true, data: data('x'.repeat(1000)) });
+
+    await messageCreate.execute(message('hello'));
+
+    const logged = JSON.stringify(
+      [logger.info, logger.warn, logger.error, logger.debug].map((one) => vi.mocked(one).mock.calls)
+    );
+    expect(logged).toContain('x'.repeat(80));
+    expect(logged).not.toContain('x'.repeat(101));
   });
 });

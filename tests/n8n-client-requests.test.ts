@@ -231,3 +231,12 @@ it('never writes the address of the webhook or the key into the log', async () =
   expect(logged).toContain('[REDACTED]');
   expect(logged).not.toMatch(/secret-path|the key/);
 });
+
+it('writes no more than 100 characters of the answer into the log', async () => {
+  answers = [{ status: 200, body: JSON.stringify({ response: 'x'.repeat(1000) }) }];
+  await send();
+
+  const logged = JSON.stringify(vi.mocked(logger.debug).mock.calls);
+  expect(logged).toContain('x'.repeat(80));
+  expect(logged).not.toContain('x'.repeat(101));
+});
