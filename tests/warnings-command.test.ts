@@ -73,6 +73,9 @@ function makeInteraction(opts: {
       users: { fetch },
     },
     reply,
+    deferReply: vi.fn().mockResolvedValue(undefined),
+    // What the user reads, whether it comes at once or after "is thinking".
+    editReply: reply,
   } as unknown as ChatInputCommandInteraction;
 
   return { interaction, reply, getUser, fetch };
@@ -137,10 +140,7 @@ describe('access and database guards', () => {
     await command.execute(interaction);
 
     expect(warningRepo.getAllWarnings).toHaveBeenCalledWith(false);
-    expect(reply).toHaveBeenCalledWith({
-      content: 'commands.warnings.all.none',
-      flags: MessageFlags.Ephemeral,
-    });
+    expect(reply).toHaveBeenCalledWith({ content: 'commands.warnings.all.none' });
   });
 
   it('replies ephemerally with databaseUnavailable when db.isAvailable() is false', async () => {
@@ -159,7 +159,7 @@ describe('access and database guards', () => {
 });
 
 describe('empty warning lists', () => {
-  it('replies ephemerally with all.none when admin queries all warnings and none exist', async () => {
+  it('answers with all.none when admin queries all warnings and none exist', async () => {
     vi.mocked(getDmAccess).mockResolvedValue({
       guild: null,
       member: null,
@@ -173,14 +173,11 @@ describe('empty warning lists', () => {
 
     expect(getUser).toHaveBeenCalledWith('user');
     expect(warningRepo.getAllWarnings).toHaveBeenCalledWith(false);
-    expect(reply).toHaveBeenCalledWith({
-      content: 'commands.warnings.all.none',
-      flags: MessageFlags.Ephemeral,
-    });
+    expect(reply).toHaveBeenCalledWith({ content: 'commands.warnings.all.none' });
     expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('replies ephemerally with user.none when admin queries a specific user with no warnings', async () => {
+  it('answers with user.none when admin queries a specific user with no warnings', async () => {
     vi.mocked(getDmAccess).mockResolvedValue({
       guild: null,
       member: null,
@@ -195,14 +192,11 @@ describe('empty warning lists', () => {
     await command.execute(interaction);
 
     expect(warningRepo.getWarningHistory).toHaveBeenCalledWith('target-1', false);
-    expect(reply).toHaveBeenCalledWith({
-      content: 'commands.warnings.user.none',
-      flags: MessageFlags.Ephemeral,
-    });
+    expect(reply).toHaveBeenCalledWith({ content: 'commands.warnings.user.none' });
     expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('replies ephemerally with own.none when non-admin has no warnings even if a user option is supplied', async () => {
+  it('answers with own.none when non-admin has no warnings even if a user option is supplied', async () => {
     vi.mocked(warningRepo.getWarningHistory).mockResolvedValue([]);
     const { interaction, reply } = makeInteraction({
       userId: 'caller-7',
@@ -212,10 +206,7 @@ describe('empty warning lists', () => {
     await command.execute(interaction);
 
     expect(warningRepo.getWarningHistory).toHaveBeenCalledWith('caller-7', false);
-    expect(reply).toHaveBeenCalledWith({
-      content: 'commands.warnings.own.none',
-      flags: MessageFlags.Ephemeral,
-    });
+    expect(reply).toHaveBeenCalledWith({ content: 'commands.warnings.own.none' });
     expect(logger.info).not.toHaveBeenCalled();
   });
 });

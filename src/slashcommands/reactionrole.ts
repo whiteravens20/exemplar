@@ -206,18 +206,22 @@ async function remove(
 ): Promise<void> {
   const id = interaction.options.getInteger('id', true);
   // Only bindings of the configured server are in memory; others are not ours to delete.
-  const row = reactionRoles.binding(id)
-    ? await reactionRoles.unbind(id, interaction.user.id)
-    : null;
-  if (!row) {
+  if (!reactionRoles.binding(id)) {
     await interaction.reply({
       content: t('commands.reactionrole.notFound', { id }),
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
+  // Discord takes a first answer for three seconds, and the database can need longer.
+  await interaction.deferReply();
+  const row = await reactionRoles.unbind(id, interaction.user.id);
+  if (!row) {
+    await interaction.editReply(t('commands.reactionrole.notFound', { id }));
+    return;
+  }
   await removeOwnReaction(guild, row);
-  await interaction.reply(
+  await interaction.editReply(
     t('commands.reactionrole.removed', {
       id: row.id,
       emoji: row.emoji_display,

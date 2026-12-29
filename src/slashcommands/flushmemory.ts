@@ -27,18 +27,17 @@ const command: SlashCommand = {
       return;
     }
 
+    // Discord takes a first answer for three seconds, and the database can need longer.
+    await interaction.deferReply();
     const deletedCount = await conversationRepo.flushUserConversations(
       interaction.user.id
     );
     if (deletedCount === null) {
-      await interaction.reply({
-        content: t('commands.flushmemory.failed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: t('commands.flushmemory.failed') });
       return;
     }
 
-    await interaction.reply({
+    await interaction.editReply({
       content: t('commands.flushmemory.done', { count: deletedCount }),
     });
 

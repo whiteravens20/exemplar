@@ -24,7 +24,7 @@ describe('/warnings while the database does not answer', () => {
     const guild = { members: { fetch: async () => moderator } };
     const reply = vi.fn().mockResolvedValue(undefined);
 
-    await interactionCreate.execute({
+    const interaction = {
       isAutocomplete: () => false,
       isChatInputCommand: () => true,
       inGuild: () => false,
@@ -36,8 +36,13 @@ describe('/warnings while the database does not answer', () => {
         commands: new Map([['warnings', warningsCommand]]),
       },
       options: { getUser: () => asked },
-      reply,
-    } as never);
+      deferred: false,
+      deferReply: vi.fn(async () => {
+        interaction.deferred = true;
+      }),
+      followUp: reply,
+    };
+    await interactionCreate.execute(interaction);
     return reply.mock.calls[0][0].content;
   }
 

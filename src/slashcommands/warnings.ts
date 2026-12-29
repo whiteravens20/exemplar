@@ -51,6 +51,8 @@ const command: SlashCommand = {
     const requestedUser = interaction.options.getUser('user');
     const targetUser = access.isAdmin ? requestedUser : null;
 
+    // Discord takes a first answer for three seconds, and the database can need longer.
+    await interaction.deferReply();
     let warnings: Warning[];
     let title: string;
     let description: string;
@@ -79,7 +81,7 @@ const command: SlashCommand = {
     }
 
     if (warnings.length === 0) {
-      await interaction.reply({ content: description, flags: MessageFlags.Ephemeral });
+      await interaction.editReply({ content: description });
       return;
     }
 
@@ -145,7 +147,7 @@ const command: SlashCommand = {
       });
     }
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.editReply({ embeds: [embed] });
     logger.info('User checked warnings', {
       userId: interaction.user.id,
       isAdmin: access.isAdmin,

@@ -44,16 +44,15 @@ const command: SlashCommand = {
     }
 
     const days = interaction.options.getInteger('days') ?? 7;
+    // Discord takes a first answer for three seconds, and the database can need longer.
+    await interaction.deferReply();
     const stats = await analyticsRepo.getGlobalStats(days);
     if (!stats) {
-      await interaction.reply({
-        content: t('commands.stats.fetchFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: t('commands.stats.fetchFailed') });
       return;
     }
 
-    await interaction.reply({
+    await interaction.editReply({
       embeds: [formatStatsEmbed(stats as StatsData, days)],
     });
     logger.info('Admin viewed stats', { adminId: interaction.user.id, days });
