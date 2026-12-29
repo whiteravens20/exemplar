@@ -91,8 +91,8 @@ const command: SlashCommand = {
       .setDescription(description)
       .setTimestamp();
 
-    // The users table only knows moderators who have chatted with the bot or
-    // run a logged command; everyone else is looked up on Discord.
+    // The users table only knows moderators who have chatted with the bot;
+    // everyone else is looked up on Discord.
     const issuerNames = new Map<string, string | null>();
     const issuerName = async (warning: Warning): Promise<string | null> => {
       if (warning.issued_by_username) return warning.issued_by_username;

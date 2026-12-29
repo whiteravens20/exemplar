@@ -12,7 +12,7 @@ import analytics from '../src/db/repositories/analytics-repository.js';
 /** Each question of the repository, and what it answers when it cannot ask the database. */
 const questions: Array<[name: string, ask: () => Promise<unknown>, without: unknown]> = [
   ['logMessage', () => analytics.logMessage('user-1', 'ann', 'dm', 'chat', 120, 33), false],
-  ['logCommand', () => analytics.logCommand('user-1', 'ann', 'help', false, true), false],
+  ['logCommand', () => analytics.logCommand('user-1', 'help', false, true), false],
   ['getGlobalStats', () => analytics.getGlobalStats(), null],
 ];
 
@@ -36,14 +36,21 @@ describe('what is written down', () => {
   });
 
   it('is a command, with whether it is for administrators and whether it worked', async () => {
-    expect(await analytics.logCommand('user-1', 'ann', 'flushdb', true, false)).toBe(true);
+    expect(await analytics.logCommand('user-1', 'flushdb', true, false)).toBe(true);
     expect(db.query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO command_usage'), [
       'user-1',
-      'ann',
       'flushdb',
       true,
       false,
     ]);
+  });
+
+  // Somebody the bot refuses can run one as well, and nothing ever deletes a user.
+  it('is no new user when a command is run', async () => {
+    await analytics.logCommand('user-1', 'help', false, true);
+
+    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query.mock.calls[0][0]).not.toMatch(/get_or_create_user|INTO users/);
   });
 });
 
