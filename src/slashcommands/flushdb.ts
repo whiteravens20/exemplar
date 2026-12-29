@@ -7,7 +7,6 @@ import type { SlashCommand } from '../types/discord.js';
 import logger from '../utils/logger.js';
 import db from '../db/connection.js';
 import conversationRepo from '../db/repositories/conversation-repository.js';
-import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import { getConfiguredGuild } from '../utils/moderation-actions.js';
 import { logDatabaseFlush } from '../utils/admin-log.js';
@@ -60,12 +59,6 @@ const command: SlashCommand = {
       });
       return;
     }
-
-    await analyticsRepo
-      .logCommand(interaction.user.id, interaction.user.username, 'flushdb', true, true)
-      .catch((err: Error) =>
-        logger.error('Failed to log command', { error: err.message })
-      );
 
     await interaction.reply({
       content: t('commands.flushdb.done', { count: deletedCount }),

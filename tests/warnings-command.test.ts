@@ -13,10 +13,6 @@ vi.mock('../src/db/repositories/warning-repository.js', () => ({
   default: { getAllWarnings: vi.fn(), getWarningHistory: vi.fn() },
 }));
 
-vi.mock('../src/db/repositories/analytics-repository.js', () => ({
-  default: { logCommand: vi.fn() },
-}));
-
 vi.mock('../src/utils/i18n.js', () => ({
   t: vi.fn((key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key
@@ -36,7 +32,6 @@ import configManager from '../src/config/config.js';
 import logger from '../src/utils/logger.js';
 import db from '../src/db/connection.js';
 import warningRepo from '../src/db/repositories/warning-repository.js';
-import analyticsRepo from '../src/db/repositories/analytics-repository.js';
 import { getDmAccess } from '../src/slashcommands/shared.js';
 import type { Warning } from '../src/types/database.js';
 
@@ -96,7 +91,6 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   configManager.config.bot.restrictedResponse = 'Access restricted.';
   vi.mocked(db.isAvailable).mockReturnValue(true);
-  vi.mocked(analyticsRepo.logCommand).mockResolvedValue(undefined as never);
   vi.mocked(getDmAccess).mockResolvedValue({
     guild: null,
     member: null,
@@ -128,7 +122,6 @@ describe('access and database guards', () => {
     expect(db.isAvailable).not.toHaveBeenCalled();
     expect(warningRepo.getAllWarnings).not.toHaveBeenCalled();
     expect(warningRepo.getWarningHistory).not.toHaveBeenCalled();
-    expect(analyticsRepo.logCommand).not.toHaveBeenCalled();
   });
 
   it('allows an admin without AI access to run the command', async () => {
@@ -162,7 +155,6 @@ describe('access and database guards', () => {
     });
     expect(warningRepo.getAllWarnings).not.toHaveBeenCalled();
     expect(warningRepo.getWarningHistory).not.toHaveBeenCalled();
-    expect(analyticsRepo.logCommand).not.toHaveBeenCalled();
   });
 });
 
@@ -181,7 +173,6 @@ describe('empty warning lists', () => {
 
     expect(getUser).toHaveBeenCalledWith('user');
     expect(warningRepo.getAllWarnings).toHaveBeenCalledWith(false);
-    expect(analyticsRepo.logCommand).toHaveBeenCalledWith('caller-1', 'caller', 'warnings', false, true);
     expect(reply).toHaveBeenCalledWith({
       content: 'commands.warnings.all.none',
       flags: MessageFlags.Ephemeral,
@@ -358,7 +349,7 @@ describe('warning embeds', () => {
   });
 });
 
-describe('issuer name resolution and analytics error handling', () => {
+describe('issuer name resolution', () => {
   it('resolves issuer names from issued_by_username, AI bot id, cached Discord fetch, and omits on fetch failure', async () => {
     vi.mocked(getDmAccess).mockResolvedValue({
       guild: null,
@@ -392,17 +383,6 @@ describe('issuer name resolution and analytics error handling', () => {
     expect(fields[3].value).toContain('commands.warnings.issuedBy:{"moderator":"FetchedMod"}');
     expect(fields[4].value).not.toContain('commands.warnings.issuedBy');
     expect(fields[5].value).not.toContain('commands.warnings.issuedBy');
-  });
-
-  it('logs an error and continues replying when analyticsRepo.logCommand rejects', async () => {
-    vi.mocked(analyticsRepo.logCommand).mockRejectedValue(new Error('analytics down'));
-    vi.mocked(warningRepo.getWarningHistory).mockResolvedValue([makeWarning()]);
-    const { interaction, reply } = makeInteraction();
-
-    await command.execute(interaction);
-
-    expect(logger.error).toHaveBeenCalledWith('Failed to log command', { error: 'analytics down' });
-    expect(getRepliedEmbed(reply).toJSON().title).toBe('commands.warnings.own.title');
   });
 });
 

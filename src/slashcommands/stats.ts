@@ -53,12 +53,6 @@ const command: SlashCommand = {
       return;
     }
 
-    await analyticsRepo
-      .logCommand(interaction.user.id, interaction.user.username, 'stats', true, true)
-      .catch((err: Error) =>
-        logger.error('Failed to log command', { error: err.message })
-      );
-
     await interaction.reply({
       embeds: [formatStatsEmbed(stats as StatsData, days)],
     });

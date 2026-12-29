@@ -9,7 +9,7 @@ vi.mock('../src/db/repositories/conversation-repository.js', () => ({
   default: { flushAll: vi.fn(), flushUserConversations: vi.fn() },
 }));
 vi.mock('../src/db/repositories/analytics-repository.js', () => ({
-  default: { logCommand: vi.fn(), getGlobalStats: vi.fn() },
+  default: { getGlobalStats: vi.fn() },
 }));
 vi.mock('../src/utils/admin-log.js', () => ({ logDatabaseFlush: vi.fn() }));
 
@@ -76,7 +76,6 @@ beforeEach(() => {
   configManager.config.discord.serverId = 'guild-1';
   configManager.config.moderation.allowedRoles = [];
   vi.mocked(db.isAvailable).mockReturnValue(true);
-  analytics.logCommand.mockResolvedValue(true);
 });
 
 describe('/flushdb', () => {
@@ -95,15 +94,6 @@ describe('/flushdb', () => {
     expect(await run(flushdb, { confirm: true })).toEqual({
       content: t('commands.flushdb.done', { count: 0 }),
     });
-  });
-
-  it('is done although it cannot be counted among the commands', async () => {
-    conversations.flushAll.mockResolvedValue(12);
-    analytics.logCommand.mockRejectedValue(new Error('no'));
-
-    await run(flushdb, { confirm: true });
-
-    expect(logDatabaseFlush).toHaveBeenCalledTimes(1);
   });
 
   it.each<[string, () => void, boolean, string]>([
@@ -141,15 +131,6 @@ describe('/flushmemory', () => {
       content: t('commands.flushmemory.done', { count: 3 }),
     });
     expect(conversations.flushUserConversations).toHaveBeenCalledWith('user-1');
-  });
-
-  it('is done although it cannot be counted among the commands', async () => {
-    conversations.flushUserConversations.mockResolvedValue(0);
-    analytics.logCommand.mockRejectedValue(new Error('no'));
-
-    expect(await run(flushmemory)).toEqual({
-      content: t('commands.flushmemory.done', { count: 0 }),
-    });
   });
 
   it('is only for the roles that may use the assistant, where some are set', async () => {
@@ -192,13 +173,6 @@ describe('/stats', () => {
     expect(analytics.getGlobalStats).toHaveBeenLastCalledWith(7);
   });
 
-  it('shows them although it cannot be counted among the commands', async () => {
-    analytics.getGlobalStats.mockResolvedValue(numbers);
-    analytics.logCommand.mockRejectedValue(new Error('no'));
-
-    expect((await run(stats)).embeds).toHaveLength(1);
-  });
-
   it.each<[string, () => void, string]>([
     ['to a member who is no moderator', () => (permissions = []), 'errors.adminOnly'],
     [
@@ -223,29 +197,5 @@ describe('/stats', () => {
     expect(stats.data.toJSON().options).toEqual([
       expect.objectContaining({ name: 'days', required: false, min_value: 1, max_value: 90 }),
     ]);
-  });
-});
-
-describe('what /stats counts among the commands', () => {
-  it.each([
-    ['flushdb', flushdb, true],
-    ['flushmemory', flushmemory, false],
-    ['stats', stats, true],
-  ])('is /%s, once it has done its work', async (name, command, forAdmins) => {
-    conversations.flushAll.mockResolvedValueOnce(null).mockResolvedValueOnce(1);
-    conversations.flushUserConversations.mockResolvedValueOnce(null).mockResolvedValueOnce(1);
-    analytics.getGlobalStats.mockResolvedValueOnce(null).mockResolvedValueOnce({} as never);
-
-    await run(command, { confirm: true });
-    expect(analytics.logCommand).not.toHaveBeenCalled();
-
-    await run(command, { confirm: true });
-    expect(analytics.logCommand).toHaveBeenCalledExactlyOnceWith(
-      'user-1',
-      'ann',
-      name,
-      forAdmins,
-      true
-    );
   });
 });

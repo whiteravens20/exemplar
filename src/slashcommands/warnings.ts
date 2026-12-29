@@ -10,7 +10,6 @@ import configManager from '../config/config.js';
 import logger from '../utils/logger.js';
 import db from '../db/connection.js';
 import warningRepo from '../db/repositories/warning-repository.js';
-import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import type { Warning } from '../types/database.js';
 import { withAppAvailability, getDmAccess } from './shared.js';
@@ -78,12 +77,6 @@ const command: SlashCommand = {
           ? t('commands.warnings.own.count', { count: warnings.length })
           : t('commands.warnings.own.none');
     }
-
-    await analyticsRepo
-      .logCommand(interaction.user.id, interaction.user.username, 'warnings', false, true)
-      .catch((err: Error) =>
-        logger.error('Failed to log command', { error: err.message })
-      );
 
     if (warnings.length === 0) {
       await interaction.reply({ content: description, flags: MessageFlags.Ephemeral });
