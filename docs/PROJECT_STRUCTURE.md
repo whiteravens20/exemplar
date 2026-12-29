@@ -46,7 +46,8 @@ exemplar/
 │   ├── 004_ai_mod_mutes.sql      # Mutes applied by the warning escalation
 │   ├── 005_dashboard_logs.sql    # Moderation event log for the dashboard
 │   ├── 006_reaction_roles.sql    # Reaction-role bindings
-│   └── 007_atomic_get_or_create_user.sql # Concurrency-safe user upsert
+│   ├── 007_atomic_get_or_create_user.sql # Concurrency-safe user upsert
+│   └── 008_timestamps_with_time_zone.sql # Times stored with a time zone
 │
 ├── scripts/                   # Utility scripts
 │   ├── copy-assets.mjs        # Copies the dashboard page and the locales into dist/
