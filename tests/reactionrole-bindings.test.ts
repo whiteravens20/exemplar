@@ -80,7 +80,11 @@ let server: ReturnType<typeof setUp>;
 const client = () => ({ user: { id: 'bot-1' }, guilds: { cache: new Map([[GUILD, server.guild]]) } });
 
 /** Runs `/reactionrole <subcommand>` and gives back what was answered. */
-async function run(subcommand: string, options: Record<string, string | number | null>) {
+async function run(
+  subcommand: string,
+  options: Record<string, string | number | null>,
+  editReply = vi.fn()
+) {
   const interaction = {
     user: ADMIN,
     client: client(),
@@ -91,7 +95,7 @@ async function run(subcommand: string, options: Record<string, string | number |
     },
     reply: vi.fn(),
     deferReply: vi.fn(),
-    editReply: vi.fn(),
+    editReply,
   };
   await command.execute(interaction as never);
   return interaction;
@@ -493,5 +497,25 @@ describe('what /reactionrole suggests', () => {
       expect(choices).toHaveLength(25);
       for (const { name } of choices) expect(name).toHaveLength(100);
     }
+  });
+});
+
+describe('a changed binding of which Discord does not take the answer', () => {
+  it.each([
+    ['add', { message: LINK, emoji: '👍', role: GAMER, command: null }],
+    ['remove', { id: 5 }],
+  ])('is in the staff log all the same: %s', async (subcommand, options) => {
+    bindings.binding.mockReturnValue(row());
+    bindings.unbind.mockResolvedValue(row());
+    const refused = vi.fn().mockRejectedValue(new Error('Service Unavailable'));
+
+    await expect(run(subcommand, options, refused)).rejects.toThrow('Service Unavailable');
+
+    expect(logBindingChange).toHaveBeenCalledExactlyOnceWith(
+      server.guild,
+      expect.objectContaining({ id: 5 }),
+      ADMIN,
+      subcommand
+    );
   });
 });

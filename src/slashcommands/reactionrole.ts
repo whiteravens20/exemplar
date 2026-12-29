@@ -182,6 +182,8 @@ async function add(
     await interaction.editReply(t('commands.reactionrole.alreadyBound'));
     return;
   }
+  // Before the answer: one Discord does not take must not keep the entry out of the staff log.
+  await logBindingChange(guild, row, interaction.user, 'add');
   await interaction.editReply(
     target.role
       ? t('commands.reactionrole.added', {
@@ -197,7 +199,6 @@ async function add(
           link: message.url,
         })
   );
-  await logBindingChange(guild, row, interaction.user, 'add');
 }
 
 async function remove(
@@ -221,6 +222,7 @@ async function remove(
     return;
   }
   await removeOwnReaction(guild, row);
+  await logBindingChange(guild, row, interaction.user, 'remove');
   await interaction.editReply(
     t('commands.reactionrole.removed', {
       id: row.id,
@@ -228,7 +230,6 @@ async function remove(
       target: targetLabel(guild, row),
     })
   );
-  await logBindingChange(guild, row, interaction.user, 'remove');
 }
 
 async function list(
