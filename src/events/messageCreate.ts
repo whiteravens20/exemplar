@@ -233,7 +233,8 @@ const event: BotEvent = {
         // Show typing indicator - will repeat every 5 seconds
         const dmChannel = message.channel;
         if ('sendTyping' in dmChannel) {
-          await dmChannel.sendTyping();
+          // Only a nicety: without it the question is answered all the same.
+          await dmChannel.sendTyping().catch(() => undefined);
         }
         const typingInterval = setInterval(async () => {
           try {
