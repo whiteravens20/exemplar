@@ -7,7 +7,6 @@ import type { SlashCommand } from '../types/discord.js';
 import configManager from '../config/config.js';
 import logger from '../utils/logger.js';
 import conversationRepo from '../db/repositories/conversation-repository.js';
-import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import { withAppAvailability, getDmAccess } from './shared.js';
 
@@ -28,24 +27,17 @@ const command: SlashCommand = {
       return;
     }
 
+    // Discord takes a first answer for three seconds, and the database can need longer.
+    await interaction.deferReply();
     const deletedCount = await conversationRepo.flushUserConversations(
       interaction.user.id
     );
     if (deletedCount === null) {
-      await interaction.reply({
-        content: t('commands.flushmemory.failed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: t('commands.flushmemory.failed') });
       return;
     }
 
-    await analyticsRepo
-      .logCommand(interaction.user.id, interaction.user.username, 'flushmemory', false, true)
-      .catch((err: Error) =>
-        logger.error('Failed to log command', { error: err.message })
-      );
-
-    await interaction.reply({
+    await interaction.editReply({
       content: t('commands.flushmemory.done', { count: deletedCount }),
     });
 

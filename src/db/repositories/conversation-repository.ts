@@ -1,6 +1,6 @@
 import db from '../connection.js';
 import logger from '../../utils/logger.js';
-import type { UserContext, ConversationStats } from '../../types/database.js';
+import type { UserContext } from '../../types/database.js';
 
 class ConversationRepository {
   /**
@@ -168,33 +168,6 @@ class ConversationRepository {
       return totalDeleted;
     } catch (error) {
       logger.error('Failed to flush the database', {
-        error: (error as Error).message,
-      });
-      return null;
-    }
-  }
-
-  /**
-   * Get conversation statistics
-   */
-  async getStats(): Promise<ConversationStats | null> {
-    if (!db.isAvailable()) {
-      return null;
-    }
-
-    try {
-      const result = await db.query<ConversationStats>(`
-        SELECT 
-          COUNT(*)::INTEGER as total_messages,
-          COUNT(DISTINCT user_id)::INTEGER as unique_users,
-          MAX(timestamp) as last_message,
-          COUNT(CASE WHEN timestamp > NOW() - INTERVAL '1 hour' THEN 1 END)::INTEGER as messages_last_hour
-        FROM conversations
-      `);
-
-      return result.rows[0];
-    } catch (error) {
-      logger.error('Failed to get conversation stats', {
         error: (error as Error).message,
       });
       return null;

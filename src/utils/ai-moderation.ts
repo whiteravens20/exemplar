@@ -35,9 +35,10 @@ import type { ModerationSeverity } from '../types/database.js';
  *
  * Modes (env: AI_MODERATION_MODE):
  *   off     — disabled (default).
- *   shadow  — analyse messages but only log the verdict to MOD_LOG_CHANNEL_ID
- *             as a "🤖 [SHADOW]" embed. No DMs, no DB writes, no Discord
- *             actions. Use this to validate verdict quality before enforcing.
+ *   shadow  — analyse messages but only log the verdict: to MOD_LOG_CHANNEL_ID
+ *             as a "🤖 [SHADOW]" embed, and to the event log the dashboard
+ *             reads. No DMs, no Discord actions. Use this to validate verdict
+ *             quality before enforcing.
  *   enforce — dispatch actions for real via moderation-actions. Side effects
  *             are identical to a human moderator running the equivalent
  *             slash command — only the mod-log "Moderator" field differs.
@@ -46,6 +47,8 @@ import type { ModerationSeverity } from '../types/database.js';
 const RECENT_WARNINGS_LIMIT = 5;
 // Discord caps audit-log reasons at 512 characters.
 const MAX_REASON_LENGTH = 512;
+// The column ai_rule of the staff log; the database refuses an entry with a longer one.
+const MAX_RULE_LENGTH = 120;
 // Upper bound on message length forwarded to n8n. Discord's own 2 000-char
 // guild limit keeps real messages well under this, so the cap is a defensive
 // guard (and self-documenting intent) against any future path that bypasses
@@ -180,7 +183,7 @@ export function validateVerdict(raw: unknown): ModerationVerdict | null {
   if (typeof v.reason === 'string')
     verdict.reason = v.reason.slice(0, MAX_REASON_LENGTH);
   if (typeof v.duration === 'string') verdict.duration = v.duration;
-  if (typeof v.rule === 'string') verdict.rule = v.rule;
+  if (typeof v.rule === 'string') verdict.rule = v.rule.slice(0, MAX_RULE_LENGTH);
   if (action === 'timeout') {
     if (!isTimeoutLength(parseDuration(verdict.duration ?? ''))) return null;
   }

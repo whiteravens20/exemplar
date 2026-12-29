@@ -25,12 +25,12 @@ The bot implements **soft fallback** behavior:
 ### Schema Design
 
 #### Tables
-- `users` - Discord user records
+- `users` - Discord ID and name of those who have used the assistant or been warned
 - `conversations` - Message history (user + AI responses)
 - `rate_limits` - Rate limiting state (JSONB timestamps)
 - `warnings` - Moderation warnings with expiry
 - `message_stats` - Message analytics
-- `command_usage` - Command execution tracking
+- `command_usage` - Which commands were run; a row names a user only when `users` already has them
 - `ai_mod_active_mutes` - Mutes applied by the warning escalation
 - `moderation_logs` - Moderation event log shown on the dashboard
 - `reaction_roles` - Reaction-role bindings (message + emoji → role)
@@ -145,6 +145,7 @@ Located in `migrations/`:
 - `005_dashboard_logs.sql` - Moderation event log for the dashboard
 - `006_reaction_roles.sql` - Reaction-role bindings
 - `007_atomic_get_or_create_user.sql` - `get_or_create_user()` safe under concurrent calls
+- `008_timestamps_with_time_zone.sql` - Times stored with a time zone
 
 ### Creating New Migrations
 
@@ -215,9 +216,6 @@ import rateLimitRepo from './db/repositories/rate-limit-repository.js';
 // Check and update limit
 const result = await rateLimitRepo.checkAndUpdateLimit(discordId, 5, 60000);
 // Returns: { allowed, remaining, resetAt, current }
-
-// Reset user limit
-await rateLimitRepo.resetUserLimit(discordId);
 ```
 
 #### WarningRepository
@@ -242,7 +240,7 @@ import analyticsRepo from './db/repositories/analytics-repository.js';
 await analyticsRepo.logMessage(discordId, username, 'dm', 'chat', responseTime, tokens);
 
 // Log command
-await analyticsRepo.logCommand(discordId, username, 'warn', false, true);
+await analyticsRepo.logCommand(discordId, 'warn', false, true);
 
 // Get stats
 const stats = await analyticsRepo.getGlobalStats(7); // Last 7 days

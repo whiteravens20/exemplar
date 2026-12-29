@@ -182,6 +182,8 @@ async function add(
     await interaction.editReply(t('commands.reactionrole.alreadyBound'));
     return;
   }
+  // Before the answer: one Discord does not take must not keep the entry out of the staff log.
+  await logBindingChange(guild, row, interaction.user, 'add');
   await interaction.editReply(
     target.role
       ? t('commands.reactionrole.added', {
@@ -197,7 +199,6 @@ async function add(
           link: message.url,
         })
   );
-  await logBindingChange(guild, row, interaction.user, 'add');
 }
 
 async function remove(
@@ -206,25 +207,29 @@ async function remove(
 ): Promise<void> {
   const id = interaction.options.getInteger('id', true);
   // Only bindings of the configured server are in memory; others are not ours to delete.
-  const row = reactionRoles.binding(id)
-    ? await reactionRoles.unbind(id, interaction.user.id)
-    : null;
-  if (!row) {
+  if (!reactionRoles.binding(id)) {
     await interaction.reply({
       content: t('commands.reactionrole.notFound', { id }),
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
+  // Discord takes a first answer for three seconds, and the database can need longer.
+  await interaction.deferReply();
+  const row = await reactionRoles.unbind(id, interaction.user.id);
+  if (!row) {
+    await interaction.editReply(t('commands.reactionrole.notFound', { id }));
+    return;
+  }
   await removeOwnReaction(guild, row);
-  await interaction.reply(
+  await logBindingChange(guild, row, interaction.user, 'remove');
+  await interaction.editReply(
     t('commands.reactionrole.removed', {
       id: row.id,
       emoji: row.emoji_display,
       target: targetLabel(guild, row),
     })
   );
-  await logBindingChange(guild, row, interaction.user, 'remove');
 }
 
 async function list(

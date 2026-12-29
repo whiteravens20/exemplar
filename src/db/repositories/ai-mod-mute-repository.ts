@@ -55,25 +55,6 @@ class AiModMuteRepository {
       return [];
     }
   }
-
-  async exists(discordId: string): Promise<boolean> {
-    if (!db.isAvailable()) return false;
-    try {
-      const result = await db.query<{ exists: boolean }>(
-        `SELECT EXISTS(
-           SELECT 1 FROM ai_mod_active_mutes WHERE user_discord_id = $1
-         ) AS exists`,
-        [discordId]
-      );
-      return result.rows[0]?.exists ?? false;
-    } catch (error) {
-      logger.error('Failed to check ai_mod_active_mutes existence', {
-        error: (error as Error).message,
-        discordId,
-      });
-      return false;
-    }
-  }
 }
 
 export default new AiModMuteRepository();

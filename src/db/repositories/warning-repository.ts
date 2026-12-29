@@ -1,6 +1,6 @@
 import db from '../connection.js';
 import logger from '../../utils/logger.js';
-import type { Warning, WarningStats } from '../../types/database.js';
+import type { Warning } from '../../types/database.js';
 
 /**
  * The warnings. A read that decides about somebody, or that a person asked for,
@@ -204,64 +204,6 @@ class WarningRepository {
 
     const result = await db.query<Warning>(query);
     return result.rows;
-  }
-
-  /**
-   * Clear all warnings for a user (admin operation)
-   */
-  async clearUserWarnings(discordId: string): Promise<number> {
-    if (!db.isAvailable()) {
-      logger.warn('Database unavailable, cannot clear warnings');
-      return 0;
-    }
-
-    try {
-      const result = await db.query(
-        `DELETE FROM warnings
-         WHERE user_id = (SELECT id FROM users WHERE discord_id = $1)`,
-        [discordId]
-      );
-
-      logger.warn('User warnings cleared', {
-        discordId,
-        deletedCount: result.rowCount,
-      });
-
-      return result.rowCount ?? 0;
-    } catch (error) {
-      logger.error('Failed to clear user warnings', {
-        error: (error as Error).message,
-        discordId,
-      });
-      return 0;
-    }
-  }
-
-  /**
-   * Get warning statistics
-   */
-  async getStats(): Promise<WarningStats | null> {
-    if (!db.isAvailable()) {
-      return null;
-    }
-
-    try {
-      const result = await db.query<WarningStats>(`
-        SELECT 
-          COUNT(*)::INTEGER as total_warnings,
-          COUNT(CASE WHEN expires_at > NOW() THEN 1 END)::INTEGER as active_warnings,
-          COUNT(DISTINCT user_id)::INTEGER as users_with_warnings,
-          COUNT(CASE WHEN issued_at > NOW() - INTERVAL '7 days' THEN 1 END)::INTEGER as warnings_last_week
-        FROM warnings
-      `);
-
-      return result.rows[0];
-    } catch (error) {
-      logger.error('Failed to get warning stats', {
-        error: (error as Error).message,
-      });
-      return null;
-    }
   }
 }
 

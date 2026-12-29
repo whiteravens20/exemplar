@@ -7,7 +7,6 @@ import type { SlashCommand } from '../types/discord.js';
 import logger from '../utils/logger.js';
 import db from '../db/connection.js';
 import conversationRepo from '../db/repositories/conversation-repository.js';
-import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import { getConfiguredGuild } from '../utils/moderation-actions.js';
 import { logDatabaseFlush } from '../utils/admin-log.js';
@@ -52,24 +51,13 @@ const command: SlashCommand = {
       return;
     }
 
+    // Discord takes a first answer for three seconds, and the database can need longer.
+    await interaction.deferReply();
     const deletedCount = await conversationRepo.flushAll();
     if (deletedCount === null) {
-      await interaction.reply({
-        content: t('errors.operationFailed'),
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.editReply({ content: t('errors.operationFailed') });
       return;
     }
-
-    await analyticsRepo
-      .logCommand(interaction.user.id, interaction.user.username, 'flushdb', true, true)
-      .catch((err: Error) =>
-        logger.error('Failed to log command', { error: err.message })
-      );
-
-    await interaction.reply({
-      content: t('commands.flushdb.done', { count: deletedCount }),
-    });
 
     logger.warn('Database flushed by admin', {
       adminId: interaction.user.id,
@@ -79,6 +67,9 @@ const command: SlashCommand = {
     // Run from a DM as well, so the entry goes to the configured server.
     const guild = getConfiguredGuild(interaction.client);
     if (guild) await logDatabaseFlush(guild, interaction.user, deletedCount);
+
+    // After the staff log: an answer Discord does not take must not keep the entry out of it.
+    await interaction.editReply({ content: t('commands.flushdb.done', { count: deletedCount }) });
   },
 };
 

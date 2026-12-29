@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import logger from '../utils/logger.js';
 import configManager from '../config/config.js';
+import analyticsRepo from '../db/repositories/analytics-repository.js';
 import { t } from '../utils/i18n.js';
 import type { BotEvent, SlashCommand } from '../types/discord.js';
 
@@ -25,6 +26,9 @@ async function autocomplete(interaction: AutocompleteInteraction): Promise<void>
     });
   }
 }
+
+/** The commands the statistics mark as the administrators'; /warnings is everybody's. */
+const ADMIN_COMMANDS = new Set(['stats', 'flushdb', 'reactionrole']);
 
 const event: BotEvent = {
   name: Events.InteractionCreate,
@@ -59,6 +63,7 @@ const event: BotEvent = {
       return;
     }
 
+    let success = true;
     try {
       await command.execute(interaction);
       logger.info('Command executed', {
@@ -66,6 +71,7 @@ const event: BotEvent = {
         userId: interaction.user.id,
       });
     } catch (error) {
+      success = false;
       logger.error('Command execution error', {
         command: interaction.commandName,
         error: (error as Error).message,
@@ -93,6 +99,14 @@ const event: BotEvent = {
         });
       }
     }
+
+    // What /stats counts. It answers false, and does not throw, when it cannot.
+    await analyticsRepo.logCommand(
+      interaction.user.id,
+      interaction.commandName,
+      ADMIN_COMMANDS.has(interaction.commandName),
+      success
+    );
   },
 };
 

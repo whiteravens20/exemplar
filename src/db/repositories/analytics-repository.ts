@@ -1,6 +1,6 @@
 import db from '../connection.js';
 import logger from '../../utils/logger.js';
-import type { GlobalStats, CommandPopularity } from '../../types/database.js';
+import type { GlobalStats } from '../../types/database.js';
 
 class AnalyticsRepository {
   /**
@@ -38,11 +38,12 @@ class AnalyticsRepository {
   }
 
   /**
-   * Log a command execution
+   * Log a command execution. Anyone can run a command, also somebody the bot
+   * refuses, so this adds nobody to the users: the row names who ran it only
+   * when the bot knows them already.
    */
   async logCommand(
     discordId: string,
-    username: string,
     commandName: string,
     isAdminCommand: boolean,
     success: boolean
@@ -55,8 +56,8 @@ class AnalyticsRepository {
     try {
       await db.query(
         `INSERT INTO command_usage (user_id, command_name, is_admin_command, success)
-         VALUES (get_or_create_user($1, $2), $3, $4, $5)`,
-        [discordId, username, commandName, isAdminCommand, success]
+         VALUES ((SELECT id FROM users WHERE discord_id = $1), $2, $3, $4)`,
+        [discordId, commandName, isAdminCommand, success]
       );
 
       return true;
@@ -96,68 +97,6 @@ class AnalyticsRepository {
         days,
       });
       return null;
-    }
-  }
-
-  /**
-   * Get user-specific statistics
-   */
-  async getUserStats(
-    discordId: string,
-    days: number = 30
-  ): Promise<GlobalStats | null> {
-    if (!db.isAvailable()) {
-      logger.debug('Database unavailable, cannot get user stats');
-      return null;
-    }
-
-    try {
-      const result = await db.query<GlobalStats>(
-        'SELECT * FROM get_user_stats($1, $2)',
-        [discordId, days]
-      );
-
-      if (result.rows.length > 0) {
-        return result.rows[0];
-      }
-
-      return null;
-    } catch (error) {
-      logger.error('Failed to get user stats', {
-        error: (error as Error).message,
-        discordId,
-        days,
-      });
-      return null;
-    }
-  }
-
-  /**
-   * Get command popularity statistics
-   */
-  async getCommandPopularity(days: number = 7): Promise<CommandPopularity[]> {
-    if (!db.isAvailable()) {
-      return [];
-    }
-
-    try {
-      const result = await db.query<CommandPopularity>(
-        `SELECT command_name, COUNT(*)::INTEGER as usage_count
-         FROM command_usage
-         WHERE executed_at > NOW() - ($1 || ' days')::INTERVAL
-         GROUP BY command_name
-         ORDER BY usage_count DESC
-         LIMIT 10`,
-        [days]
-      );
-
-      return result.rows;
-    } catch (error) {
-      logger.error('Failed to get command popularity', {
-        error: (error as Error).message,
-        days,
-      });
-      return [];
     }
   }
 }

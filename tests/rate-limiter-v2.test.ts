@@ -4,9 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../src/db/repositories/rate-limit-repository.js', () => ({
   default: {
     checkAndUpdateLimit: vi.fn(),
-    resetUserLimit: vi.fn(),
     cleanup: vi.fn(),
-    getStats: vi.fn(),
   },
 }));
 
@@ -64,18 +62,6 @@ describe('RateLimiter - in-memory fallback', () => {
     await limiter.checkLimit('user1');
 
     const result = await limiter.checkLimit('user2');
-    expect(result.allowed).toBe(true);
-    expect(result.remaining).toBe(2);
-  });
-
-  it('should reset rate limit for user', async () => {
-    await limiter.checkLimit('user1');
-    await limiter.checkLimit('user1');
-    await limiter.checkLimit('user1');
-
-    await limiter.reset('user1');
-
-    const result = await limiter.checkLimit('user1');
     expect(result.allowed).toBe(true);
     expect(result.remaining).toBe(2);
   });
@@ -140,19 +126,5 @@ describe('RateLimiter - database mode', () => {
     const result = await limiter.checkLimit('user1');
     expect(result.allowed).toBe(false);
     expect(result.retryAfter).toBeGreaterThan(0);
-  });
-
-  it('should get stats from database', async () => {
-    mockedRepo.getStats.mockResolvedValue({
-      total_limited_users: 10,
-      active_last_5min: 3,
-    });
-
-    const stats = await limiter.getStats();
-    expect(stats.usingDatabase).toBe(true);
-    expect(stats.database).toEqual({
-      total_limited_users: 10,
-      active_last_5min: 3,
-    });
   });
 });

@@ -22,6 +22,8 @@ setInterval(() => assistantLimiter.cleanup(), 5 * 60 * 1000);
 
 // Constants
 const MAX_MESSAGE_LENGTH = 4000;
+// Of what the workflow answers no more than this is logged, as SECURITY.md says.
+const LOGGED_ANSWER_LENGTH = 100;
 
 // Track processed messages to prevent duplicates (bounded Map with TTL)
 const processedMessages = new Map<string, number>();
@@ -233,7 +235,8 @@ const event: BotEvent = {
         // Show typing indicator - will repeat every 5 seconds
         const dmChannel = message.channel;
         if ('sendTyping' in dmChannel) {
-          await dmChannel.sendTyping();
+          // Only a nicety: without it the question is answered all the same.
+          await dmChannel.sendTyping().catch(() => undefined);
         }
         const typingInterval = setInterval(async () => {
           try {
@@ -266,14 +269,14 @@ const event: BotEvent = {
             dataType: typeof result.data,
             hasResponseField: result.data?.response !== undefined,
             dataKeys: result.data ? Object.keys(result.data) : [],
-            dataPreview: JSON.stringify(result.data).substring(0, 300),
+            dataPreview: JSON.stringify(result.data).substring(0, LOGGED_ANSWER_LENGTH),
           });
 
           // Check if response field exists
           if (!result.data?.response) {
             logger.error('❌ n8n response missing "response" field', {
               mode,
-              receivedData: JSON.stringify(result.data).substring(0, 500),
+              receivedData: JSON.stringify(result.data).substring(0, LOGGED_ANSWER_LENGTH),
               dataKeys: result.data ? Object.keys(result.data) : [],
             });
 
@@ -317,7 +320,7 @@ const event: BotEvent = {
           logger.info('Extracted response', {
             mode,
             responseLength: response.length,
-            responsePreview: response.substring(0, 100),
+            responsePreview: response.substring(0, LOGGED_ANSWER_LENGTH),
           });
 
           // Split long messages intelligently (Discord limit: 2000 chars)
