@@ -35,7 +35,8 @@ describe('/warnings with long reasons', () => {
       user: { id: 'mod-1', username: 'bob' },
       client: { user: { id: 'bot-1' }, guilds: { cache: new Map([['guild-1', guild]]) } },
       options: { getUser: () => null },
-      reply,
+      deferReply: vi.fn(),
+      editReply: reply,
     } as never);
 
     const embed = reply.mock.calls[0][0].embeds[0].data;

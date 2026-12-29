@@ -26,6 +26,9 @@ export function redactWebhookUrl(url: string): string {
  */
 const GATEWAY_TIMEOUTS = new Set([504, 524]);
 
+/** Of what the workflow answers no more than this is logged, as SECURITY.md says. */
+const LOGGED_ANSWER_LENGTH = 100;
+
 class N8NClient {
   private workflowUrl: string;
   private apiKey: string;
@@ -96,7 +99,7 @@ class N8NClient {
       });
 
       logger.debug('n8n response data:', {
-        data: JSON.stringify(response.data).substring(0, 200),
+        data: JSON.stringify(response.data).substring(0, LOGGED_ANSWER_LENGTH),
       });
 
       return {

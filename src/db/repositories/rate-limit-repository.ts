@@ -1,6 +1,6 @@
 import db from '../connection.js';
 import logger from '../../utils/logger.js';
-import type { RateLimitCheckResult, RateLimitStats } from '../../types/database.js';
+import type { RateLimitCheckResult } from '../../types/database.js';
 
 class RateLimitRepository {
   /**
@@ -70,58 +70,6 @@ class RateLimitRepository {
       logger.error('Failed to check rate limit', {
         error: (error as Error).message,
         discordId,
-      });
-      return null;
-    }
-  }
-
-  /**
-   * Reset rate limit for a specific user
-   */
-  async resetUserLimit(discordId: string): Promise<boolean> {
-    if (!db.isAvailable()) {
-      logger.debug('Database unavailable for rate limit reset');
-      return false;
-    }
-
-    try {
-      await db.query(
-        `DELETE FROM rate_limits
-         WHERE user_id = (SELECT id FROM users WHERE discord_id = $1)`,
-        [discordId]
-      );
-
-      logger.info('Rate limit reset for user', { discordId });
-      return true;
-    } catch (error) {
-      logger.error('Failed to reset rate limit', {
-        error: (error as Error).message,
-        discordId,
-      });
-      return false;
-    }
-  }
-
-  /**
-   * Get rate limit statistics
-   */
-  async getStats(): Promise<RateLimitStats | null> {
-    if (!db.isAvailable()) {
-      return null;
-    }
-
-    try {
-      const result = await db.query<RateLimitStats>(`
-        SELECT 
-          COUNT(*)::INTEGER as total_limited_users,
-          COUNT(CASE WHEN updated_at > NOW() - INTERVAL '5 minutes' THEN 1 END)::INTEGER as active_last_5min
-        FROM rate_limits
-      `);
-
-      return result.rows[0];
-    } catch (error) {
-      logger.error('Failed to get rate limit stats', {
-        error: (error as Error).message,
       });
       return null;
     }

@@ -340,7 +340,7 @@ Activate the workflow.
 | `AI_MODERATION_MODE`          | yes (to enable)    | `off`   | `off` / `shadow` / `enforce` |
 | `N8N_MODERATION_WORKFLOW_URL` | yes (to enable)    | _empty_ | If unset, AI mod stays disabled even in `shadow`/`enforce` |
 | `N8N_API_KEY`                 | yes (to enable)    | _empty_ | Reused from the chat workflow setup |
-| `MOD_LOG_CHANNEL_ID`          | **yes**            | _empty_ | Mandatory once enabled — in shadow mode it's the only place verdicts surface |
+| `MOD_LOG_CHANNEL_ID`          | **yes**            | _empty_ | Mandatory once enabled — in shadow mode verdicts surface here and in the [dashboard](DASHBOARD.md) only |
 | `AI_MOD_INCLUDE_CHANNELS`     | **yes** (to act)   | _empty_ | CSV of channel IDs that AI moderation actively analyses. **Strict opt-in** — an empty list means nothing is analysed. Add only the channels where AI moderation should run, leaving news/announcement/read-only channels off the list. |
 | `AI_MOD_EXEMPT_ROLES`         | no                 | _empty_ | CSV of role IDs whose holders are skipped (mods, trusted bots, etc.) |
 | `AI_MOD_MUTE_THRESHOLD`       | no                 | `3`     | Active warnings that trigger auto-mute |

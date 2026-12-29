@@ -1,19 +1,11 @@
 import rateLimitRepo from '../db/repositories/rate-limit-repository.js';
 import logger from './logger.js';
-import type { RateLimitStats } from '../types/database.js';
 
 interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   resetTime: number;
   retryAfter?: number;
-}
-
-interface RateLimiterStats {
-  totalUsers: number;
-  activeUsers: number;
-  database: RateLimitStats | null;
-  usingDatabase: boolean;
 }
 
 // After a failed database check, stay on the in-memory fallback this long
@@ -114,24 +106,6 @@ class RateLimiter {
   }
 
   /**
-   * Reset rate limit for a user (admin override)
-   */
-  async reset(userId: string): Promise<void> {
-    if (this.useDatabase) {
-      try {
-        await rateLimitRepo.resetUserLimit(userId);
-      } catch (error) {
-        logger.error('Failed to reset rate limit in database', {
-          error: (error as Error).message,
-          userId,
-        });
-      }
-    }
-
-    this.requests.delete(userId);
-  }
-
-  /**
    * Clear old entries periodically to prevent memory leak
    */
   async cleanup(): Promise<void> {
@@ -157,32 +131,6 @@ class RateLimiter {
         this.requests.set(userId, recentRequests);
       }
     }
-  }
-
-  /**
-   * Get stats for monitoring
-   */
-  async getStats(): Promise<RateLimiterStats> {
-    let dbStats: RateLimitStats | null = null;
-
-    if (this.useDatabase) {
-      try {
-        dbStats = await rateLimitRepo.getStats();
-      } catch (error) {
-        logger.error('Failed to get rate limit stats from database', {
-          error: (error as Error).message,
-        });
-      }
-    }
-
-    return {
-      totalUsers: this.requests.size,
-      activeUsers: Array.from(this.requests.values()).filter(
-        (arr) => arr.length > 0
-      ).length,
-      database: dbStats,
-      usingDatabase: dbStats !== null,
-    };
   }
 }
 
