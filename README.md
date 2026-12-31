@@ -84,6 +84,8 @@ curl http://localhost:3000/health
 
 Compose builds the image, starts PostgreSQL, waits for it to be healthy, runs pending migrations and starts the bot, which registers its slash commands with Discord. Send the bot a DM to talk to the assistant, and `/help` there for the commands you may use. Release images are also published to `ghcr.io/whiteravens20/exemplar` (tags `X.Y.Z`, `X.Y`, `X`, `main` and its alias `latest`), each tag only once the scan of the image has passed; see [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md).
 
+If Exemplar is useful to you, a ⭐ on GitHub helps other people find it.
+
 ## What It Does
 
 - **An AI assistant in DMs** — a plain DM goes to your n8n workflow in `chat` mode, `/code <message>` in `code` mode, routed to a coding model. The bundled workflow gives the chat model web search (SearXNG), Wikipedia and per-user memory in PostgreSQL
